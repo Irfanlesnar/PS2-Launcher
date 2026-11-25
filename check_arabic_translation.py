@@ -29,7 +29,7 @@ wrong_locale = translations.get("LOCALE") != "Arabic"
 latin_only = sorted(
     key for key, value in translations.items()
     if key != "LOCALE" and isinstance(value, str)
-    and not re.search(r"[\\u0600-\\u06FF]", value)
+    and not re.search(r"[\u0600-\u06FF]", value)
 )
 
 def placeholders(value: str) -> list[str]:
