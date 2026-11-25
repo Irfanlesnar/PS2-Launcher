@@ -231,8 +231,8 @@ translations:
   LMPVER: 'إصدار LMP:'
   MANUFACTURER: 'معرّف الشركة المصنّعة:'
   SUPFEATURES: 'Support features:'
-  YES: 'نعم'
-  NO: 'لا'
+  'YES': 'نعم'
+  'NO': 'لا'
   BT_SUPPORTED: 'يُفترض أن يكون محول Bluetooth متوافقاً بالكامل مع وحدات تحكم DS3/DS4.'
   BT_NOTSUPPORTED: 'قد لا يعمل محول Bluetooth بصورة صحيحة مع وحدات تحكم DS3/DS4.'
   MTAP_ENABLE: Multitap emulation
