@@ -331,7 +331,7 @@ clean:	download_lwNBD
 
 realclean: clean
 	echo "-Language"
-	rm -fr $(LNG_SRC_DIR) $(LNG_DIR)lang_*.lng
+	rm -f $(ENGLISH_TEMPLATE_YML) $(ENGLISH_LNG) $(LNG_DIR)lang_*.lng
 
 rebuild: clean all
 
