@@ -26,6 +26,11 @@ untranslated = sorted(
 )
 empty = sorted(key for key, value in translations.items() if not isinstance(value, str) or not value.strip())
 wrong_locale = translations.get("LOCALE") != "Arabic"
+latin_only = sorted(
+    key for key, value in translations.items()
+    if key != "LOCALE" and isinstance(value, str)
+    and not re.search(r"[\\u0600-\\u06FF]", value)
+)
 
 def placeholders(value: str) -> list[str]:
     return re.findall(r"%(?:[-+#0-9.*]*[hlzjtL]*)?[diuoxXfFeEgGaAcsp]", value)
@@ -38,15 +43,15 @@ for key, original in base_strings.items():
     if isinstance(translated, str) and placeholders(original) != placeholders(translated):
         placeholder_mismatches.append(key)
 
-if missing or extra or untranslated or empty or wrong_locale or placeholder_mismatches:
+if missing or extra or untranslated or empty or wrong_locale or latin_only or placeholder_mismatches:
     raise SystemExit(
         "Arabic OPL translation check failed: "
         f"missing={missing}, extra={extra}, untranslated={untranslated}, "
-        f"empty={empty}, wrong_locale={wrong_locale}, "
+        f"empty={empty}, wrong_locale={wrong_locale}, latin_only={latin_only}, "
         f"placeholder_mismatches={placeholder_mismatches}"
     )
 
 print(
     f"Arabic OPL translation: {len(base_strings)}/{len(base_strings)} strings, "
-    "0 untranslated, placeholders preserved, bundled font present"
+    "0 untranslated, no English-only entries, placeholders preserved, bundled font present"
 )
