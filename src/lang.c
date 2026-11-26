@@ -115,14 +115,14 @@ static int lngLoadFromFile(char *path, char *name)
 
 static int lngLoadEmbeddedArabic(void)
 {
-    file_buffer_t *fileBuffer = openFileBufferBuffer(1, lang_Arabic_raw, size_lang_Arabic_raw);
+    file_buffer_t *fileBuffer = openFileBufferBuffer(1, &lang_Arabic_raw, size_lang_Arabic_raw);
     if (!fileBuffer)
         return 0;
 
     int loaded = lngLoadFromBuffer(fileBuffer);
     closeFileBuffer(fileBuffer);
 
-    if (loaded && fntLoadDefaultMem(font_Arabic_raw, size_font_Arabic_raw) != 0)
+    if (loaded && fntLoadDefaultMem(&font_Arabic_raw, size_font_Arabic_raw) != 0)
         LOG("LANG cannot load embedded Arabic font.\n");
 
     return loaded;
