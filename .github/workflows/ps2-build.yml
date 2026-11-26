@@ -33,6 +33,7 @@ jobs:
           test -s PS2L.ELF
           test -s lng/lang_Arabic.lng
           test -s lng_src/thirdparty/font_Arabic.ttf
+          test -s INSTALL_ARABIC.txt
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -43,3 +44,4 @@ jobs:
             PS2L.ELF
             lng/lang_Arabic.lng
             lng_src/thirdparty/font_Arabic.ttf
+            INSTALL_ARABIC.txt

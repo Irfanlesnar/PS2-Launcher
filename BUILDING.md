@@ -30,4 +30,8 @@ Expected outputs include:
 
 ## Installing the Arabic language
 
-Copy both `lang_Arabic.lng` and `font_Arabic.ttf` into the OPL folder on the memory card. Keep their names unchanged, then select **العربية** in OPL's display/language settings.
+The runtime reads language files from the `PS2L` folder on the memory card (`mc?:PS2L`). Copy `lang_Arabic.lng` and `font_Arabic.ttf` directly into that folder, keeping their names unchanged.
+
+See [INSTALL_ARABIC.txt](INSTALL_ARABIC.txt) for the full Arabic installation procedure.
+
+When no language preference has been saved yet, OPL automatically selects Arabic if both language files are installed. An existing saved language preference is always respected.
