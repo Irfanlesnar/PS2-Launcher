@@ -25,7 +25,7 @@ untranslated = sorted(
     if isinstance(value, list) and value and value[0] in {"untranslated", "same"}
 )
 empty = sorted(key for key, value in translations.items() if not isinstance(value, str) or not value.strip())
-wrong_locale = translations.get("LOCALE") != "Arabic"
+wrong_locale = translations.get("LOCALE") not in {"Arabic", "العربية"}
 latin_only = sorted(
     key for key, value in translations.items()
     if key != "LOCALE" and isinstance(value, str)
