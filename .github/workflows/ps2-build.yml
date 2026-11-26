@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -47,6 +47,8 @@ jobs:
 
   release:
     name: Publish final embedded Arabic release
+    permissions:
+      contents: write
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-arabic-embedded]')
     needs: build
     runs-on: ubuntu-latest
