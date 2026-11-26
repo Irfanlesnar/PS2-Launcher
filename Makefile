@@ -224,7 +224,7 @@ EE_LDFLAGS += -fdata-sections -ffunction-sections -Wl,--gc-sections
 
 ifdef PS2SDK
 
-all: languages
+all: download_lwNBD languages
 	echo "Building Open PS2 Loader $(OPL_VERSION)..."
 	echo "-Interface"
 ifneq ($(NOT_PACKED),1)
@@ -815,7 +815,7 @@ download_lng:
 	-[ -f ./download_lng.sh ] && ./download_lng.sh || true
 
 download_lwNBD:
-	-[ -f ./download_lwNBD.sh ] && ./download_lwNBD.sh || true
+	bash ./download_lwNBD.sh
 
 download_cfla:
 	-[ -f ./download_cfla.sh ] && ./download_cfla.sh || true

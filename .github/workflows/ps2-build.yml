@@ -1,0 +1,45 @@
+name: PS2 Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build OPL with PS2SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build executable and Arabic language files
+        shell: bash
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/src" \
+            --workdir /src \
+            ps2dev/ps2dev:latest \
+            sh -c 'apk add --no-cache build-base git bash python3 py3-yaml && git config --global --add safe.directory /src && python3 scripts/validate_arabic.py && make'
+
+      - name: Verify build outputs
+        run: |
+          test -s PS2L.ELF
+          test -s lng/lang_Arabic.lng
+          test -s lng_src/thirdparty/font_Arabic.ttf
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: opl-arabic-ps2-build
+          if-no-files-found: error
+          path: |
+            PS2L.ELF
+            lng/lang_Arabic.lng
+            lng_src/thirdparty/font_Arabic.ttf
