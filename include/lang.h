@@ -4,7 +4,7 @@
 #include "lang_autogen.h"
 
 // Maximum external languages supported
-#define MAX_LANGUAGE_FILES 15
+#define MAX_LANGUAGE_FILES 16 // Includes the built-in Arabic language
 
 extern char *internalEnglish[LANG_STR_COUNT];
 // getter for a localised string version
@@ -14,6 +14,7 @@ typedef struct
 {
     char *filePath;
     char *name;
+    int embedded;
 } language_t;
 
 int lngAddLanguages(char *path, const char *separator, int mode);

@@ -6,6 +6,11 @@
 #include "include/themes.h"
 #include "include/sound.h"
 
+extern void *font_Arabic_raw;
+extern int size_font_Arabic_raw;
+extern void *lang_Arabic_raw;
+extern int size_lang_Arabic_raw;
+
 static int guiLangID = 0;
 static char **lang_strs = internalEnglish;
 static int nValidEntries = LANG_STR_COUNT;
@@ -52,46 +57,75 @@ static int lngLoadFont(const char *dir, const char *name)
     return -1;
 }
 
+static int lngLoadFromBuffer(file_buffer_t *fileBuffer)
+{
+    char **curL = lang_strs;
+    char **newL = (char **)calloc(LANG_STR_COUNT, sizeof(char *));
+    if (!newL)
+        return 0;
+
+    int strId = 0;
+    while (strId < LANG_STR_COUNT && readFileBuffer(fileBuffer, &newL[strId]))
+        strId++;
+
+    LOG("LANG Loaded %d entries\\n", strId);
+
+    if (strId == 0) {
+        free(newL);
+        return 0;
+    }
+
+    int newEntries = strId;
+    // if necessary complete lang with default internal
+    while (strId < LANG_STR_COUNT) {
+        LOG("LANG Default entry added: %s\\n", internalEnglish[strId]);
+        newL[strId] = internalEnglish[strId];
+        strId++;
+    }
+
+    lang_strs = newL;
+    lngFreeFromFile(curL);
+    nValidEntries = newEntries;
+    return 1;
+}
+
 static int lngLoadFromFile(char *path, char *name)
 {
     char dir[128];
-
     file_buffer_t *fileBuffer = openFileBuffer(path, O_RDONLY, 1, 1024);
-    if (fileBuffer) {
-        // file exists, try to read it and load the custom lang
-        char **curL = lang_strs;
-        char **newL = (char **)calloc(LANG_STR_COUNT, sizeof(char *));
+    if (!fileBuffer)
+        return 0;
 
-        int strId = 0;
-        while (strId < LANG_STR_COUNT && readFileBuffer(fileBuffer, &newL[strId])) {
-            strId++;
-        }
-        closeFileBuffer(fileBuffer);
+    int loaded = lngLoadFromBuffer(fileBuffer);
+    closeFileBuffer(fileBuffer);
+    if (!loaded)
+        return 0;
 
-        LOG("LANG Loaded %d entries\n", strId);
-
-        int newEntries = strId;
-        // if necessary complete lang with default internal
-        while (strId < LANG_STR_COUNT) {
-            LOG("LANG Default entry added: %s\n", internalEnglish[strId]);
-            newL[strId] = internalEnglish[strId];
-            strId++;
-        }
-        lang_strs = newL;
-        lngFreeFromFile(curL);
-
-        // remember how many entries were read from the file (for the free later)
-        nValidEntries = newEntries;
-
-        int len = strlen(path) - strlen(name) - 9; // -4 for extension,  -5 for prefix
+    int len = strlen(path) - strlen(name) - 9; // -4 for extension, -5 for prefix
+    if (len >= 0 && len < (int)sizeof(dir)) {
         memcpy(dir, path, len);
-        dir[len] = '\0';
-
+        dir[len] = '\\0';
         lngLoadFont(dir, name);
-
-        return 1;
+    } else {
+        LOG("LANG Invalid language font directory for %s\\n", name);
     }
-    return 0;
+
+    return 1;
+}
+
+static int lngLoadEmbeddedArabic(void)
+{
+    file_buffer_t *fileBuffer = openFileBufferBuffer(1, lang_Arabic_raw, size_lang_Arabic_raw);
+    if (!fileBuffer)
+        return 0;
+
+    int loaded = lngLoadFromBuffer(fileBuffer);
+    closeFileBuffer(fileBuffer);
+
+    if (loaded && fntLoadDefaultMem(font_Arabic_raw, size_font_Arabic_raw) != 0)
+        LOG("LANG cannot load embedded Arabic font.\\n");
+
+    return loaded;
 }
 
 char *lngGetValue(void)
@@ -103,6 +137,9 @@ static int lngReadEntry(int index, const char *path, const char *separator, cons
 {
     if (d_type != DT_DIR) {
         if (strstr(name, ".lng") || strstr(name, ".LNG")) {
+            // Arabic is supplied inside the executable; ignore an older external copy.
+            if (strcasecmp(name, "lang_Arabic.lng") == 0)
+                return index;
 
             language_t *currLang = &languages[nLanguages + index];
 
@@ -110,6 +147,7 @@ static int lngReadEntry(int index, const char *path, const char *separator, cons
             int length = strlen(path) + 1 + strlen(name) + 1;
             currLang->filePath = (char *)malloc(length * sizeof(char));
             sprintf(currLang->filePath, "%s%s%s", path, separator, name);
+            currLang->embedded = 0;
 
             // extract name for this language (will be used for the English translation)
             length = strlen(name) - 5 - 4 + 1;
@@ -129,6 +167,32 @@ static int lngReadEntry(int index, const char *path, const char *separator, cons
         }
     }
     return index;
+}
+
+static int lngHasArabicLanguage(void)
+{
+    int i;
+    for (i = 0; i < nLanguages; i++) {
+        if (languages[i].name && strcasecmp(languages[i].name, "Arabic") == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static void lngAddEmbeddedArabic(void)
+{
+    if (lngHasArabicLanguage() || nLanguages >= MAX_LANGUAGE_FILES)
+        return;
+
+    language_t *currLang = &languages[nLanguages];
+    currLang->filePath = NULL;
+    currLang->name = (char *)malloc(sizeof("Arabic"));
+    if (!currLang->name)
+        return;
+
+    strcpy(currLang->name, "Arabic");
+    currLang->embedded = 1;
+    nLanguages++;
 }
 
 static void lngRebuildLangNames(void)
@@ -154,8 +218,15 @@ int lngAddLanguages(char *path, const char *separator, int mode)
 {
     int result;
 
-    result = listDir(path, separator, MAX_LANGUAGE_FILES - nLanguages, &lngReadEntry);
+    int available = MAX_LANGUAGE_FILES - nLanguages;
+    if (!lngHasArabicLanguage())
+        available--; // reserve one slot for the built-in Arabic language
+
+    result = 0;
+    if (available > 0)
+        result = listDir(path, separator, available, &lngReadEntry);
     nLanguages += result;
+    lngAddEmbeddedArabic();
     lngRebuildLangNames();
 
     const char *temp;
@@ -196,7 +267,8 @@ int lngSetGuiValue(int langID)
             bgmMute();
             if (langID != 0) {
                 language_t *currLang = &languages[langID - 1];
-                if (lngLoadFromFile(currLang->filePath, currLang->name)) {
+                int loaded = currLang->embedded ? lngLoadEmbeddedArabic() : lngLoadFromFile(currLang->filePath, currLang->name);
+                if (loaded) {
                     guiLangID = langID;
                     thmSetGuiValue(thmGetGuiValue(), 1);
                     bgmUnMute();
@@ -239,7 +311,8 @@ char **lngGetGuiList(void)
 char *lngGetFilePath(int langID)
 {
     language_t *currLang = &languages[langID - 1];
-    char *path = currLang->filePath;
+    if (currLang->embedded)
+        return "Built-in: Arabic";
 
-    return path;
+    return currLang->filePath;
 }

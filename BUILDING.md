@@ -20,18 +20,20 @@ From the repository root, run:
 make
 ```
 
-The standard build downloads the pinned lwNBD dependency and generates the language files before compiling OPL. RTL support is enabled by default for the Arabic interface.
+The standard build downloads the pinned lwNBD dependency, compiles the Arabic
+translation, converts that translation and the Arabic TTF font into embedded
+C assets, and links both assets into the PS2 executable.
 
 Expected outputs include:
 
-- `PS2L.ELF` — packed OPL executable.
-- `lng/lang_Arabic.lng` — compiled Arabic translation.
-- `lng_src/thirdparty/font_Arabic.ttf` — Arabic interface font.
+- `PS2L.ELF` — packed OPL executable with the Arabic translation and font embedded.
+- `lng/lang_Arabic.lng` — intermediate generated translation used during compilation.
 
 ## Installing the Arabic language
 
-The runtime reads language files from the `PS2L` folder on the memory card (`mc?:PS2L`). Copy `lang_Arabic.lng` and `font_Arabic.ttf` directly into that folder, keeping their names unchanged.
+Copy only `PS2L.ELF` to the location from which OPL is launched. The Arabic
+translation and font are built into the executable; no language or font files
+need to be installed on the memory card.
 
-See [INSTALL_ARABIC.txt](INSTALL_ARABIC.txt) for the full Arabic installation procedure.
-
-When no language preference has been saved yet, OPL automatically selects Arabic if both language files are installed. An existing saved language preference is always respected.
+When no language preference has been saved yet, OPL automatically selects
+Arabic. An existing saved language preference is always respected.
