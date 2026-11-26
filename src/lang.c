@@ -68,7 +68,7 @@ static int lngLoadFromBuffer(file_buffer_t *fileBuffer)
     while (strId < LANG_STR_COUNT && readFileBuffer(fileBuffer, &newL[strId]))
         strId++;
 
-    LOG("LANG Loaded %d entries\\n", strId);
+    LOG("LANG Loaded %d entries\n", strId);
 
     if (strId == 0) {
         free(newL);
@@ -78,7 +78,7 @@ static int lngLoadFromBuffer(file_buffer_t *fileBuffer)
     int newEntries = strId;
     // if necessary complete lang with default internal
     while (strId < LANG_STR_COUNT) {
-        LOG("LANG Default entry added: %s\\n", internalEnglish[strId]);
+        LOG("LANG Default entry added: %s\n", internalEnglish[strId]);
         newL[strId] = internalEnglish[strId];
         strId++;
     }
@@ -104,10 +104,10 @@ static int lngLoadFromFile(char *path, char *name)
     int len = strlen(path) - strlen(name) - 9; // -4 for extension, -5 for prefix
     if (len >= 0 && len < (int)sizeof(dir)) {
         memcpy(dir, path, len);
-        dir[len] = '\\0';
+        dir[len] = '\0';
         lngLoadFont(dir, name);
     } else {
-        LOG("LANG Invalid language font directory for %s\\n", name);
+        LOG("LANG Invalid language font directory for %s\n", name);
     }
 
     return 1;
@@ -123,7 +123,7 @@ static int lngLoadEmbeddedArabic(void)
     closeFileBuffer(fileBuffer);
 
     if (loaded && fntLoadDefaultMem(font_Arabic_raw, size_font_Arabic_raw) != 0)
-        LOG("LANG cannot load embedded Arabic font.\\n");
+        LOG("LANG cannot load embedded Arabic font.\n");
 
     return loaded;
 }

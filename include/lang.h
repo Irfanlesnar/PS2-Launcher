@@ -3,7 +3,7 @@
 
 #include "lang_autogen.h"
 
-// Maximum external languages supported
+// Maximum languages supported (including built-in Arabic)
 #define MAX_LANGUAGE_FILES 16 // Includes the built-in Arabic language
 
 extern char *internalEnglish[LANG_STR_COUNT];
