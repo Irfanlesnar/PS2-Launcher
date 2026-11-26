@@ -6,10 +6,10 @@
 #include "include/themes.h"
 #include "include/sound.h"
 
-extern void *font_Arabic_raw;
-extern int size_font_Arabic_raw;
-extern void *lang_Arabic_raw;
-extern int size_lang_Arabic_raw;
+extern unsigned char font_Arabic_raw[];
+extern unsigned int size_font_Arabic_raw;
+extern unsigned char lang_Arabic_raw[];
+extern unsigned int size_lang_Arabic_raw;
 
 static int guiLangID = 0;
 static char **lang_strs = internalEnglish;
@@ -115,14 +115,14 @@ static int lngLoadFromFile(char *path, char *name)
 
 static int lngLoadEmbeddedArabic(void)
 {
-    file_buffer_t *fileBuffer = openFileBufferBuffer(1, &lang_Arabic_raw, size_lang_Arabic_raw);
+    file_buffer_t *fileBuffer = openFileBufferBuffer(1, lang_Arabic_raw, size_lang_Arabic_raw);
     if (!fileBuffer)
         return 0;
 
     int loaded = lngLoadFromBuffer(fileBuffer);
     closeFileBuffer(fileBuffer);
 
-    if (loaded && fntLoadDefaultMem(&font_Arabic_raw, size_font_Arabic_raw) != 0)
+    if (loaded && fntLoadDefaultMem(font_Arabic_raw, (int)size_font_Arabic_raw) != 0)
         LOG("LANG cannot load embedded Arabic font.\n");
 
     return loaded;
