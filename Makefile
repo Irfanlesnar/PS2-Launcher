@@ -96,7 +96,7 @@ PNG_ASSETS = loader Instagram_icon logo square cross circle triangle focus
 
 COVER_ASSETS = $(basename $(notdir $(wildcard covers/*.png)))
 
-GFX_OBJS = $(PNG_ASSETS:%=%_png.o) $(COVER_ASSETS:%=%_png.o) ps5_cover_assets.o roboto_regular.o roboto_bold.o roboto_semi_bold.o icon_sys.o icon_icn.o
+GFX_OBJS = $(PNG_ASSETS:%=%_png.o) $(COVER_ASSETS:%=%_png.o) ps5_cover_assets.o roboto_regular.o roboto_bold.o roboto_semi_bold.o icon_sys.o icon_icn.o font_Arabic.o lang_Arabic.o
 
 AUDIO_OBJS =	boot.o cancel.o confirm.o cursor.o message.o transition.o bd_connect.o bd_disconnect.o game_launch.o
 
@@ -712,6 +712,13 @@ $(EE_ASM_DIR)roboto_bold.c: thirdparty/roboto_bold.ttf | $(EE_ASM_DIR)
 
 $(EE_ASM_DIR)roboto_semi_bold.c: thirdparty/roboto_semi_bold.ttf | $(EE_ASM_DIR)
 	$(BIN2C) $< $@ $(*F)_raw
+
+# Embed the Arabic font and compiled translation in the PS2 executable.
+$(EE_ASM_DIR)font_Arabic.c: lng_src/thirdparty/font_Arabic.ttf | $(EE_ASM_DIR)
+	$(BIN2C) $< $@ font_Arabic_raw
+
+$(EE_ASM_DIR)lang_Arabic.c: $(LNG_DIR)lang_Arabic.lng | $(EE_ASM_DIR)
+	$(BIN2C) $< $@ lang_Arabic_raw
 
 $(EE_ASM_DIR)icon_sys.c: gfx/icon.sys | $(EE_ASM_DIR)
 	$(BIN2C) $< $@ $(*F)
