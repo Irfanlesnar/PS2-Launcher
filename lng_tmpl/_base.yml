@@ -817,3 +817,12 @@ gui_strings:
   string: iLink
 - label: PS5_DEVICE_BDM
   string: BDM
+
+- label: PS5_ON
+  string: On
+
+- label: PS5_OFF
+  string: Off
+
+- label: PS5_IDLE
+  string: IDLE
