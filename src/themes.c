@@ -3606,10 +3606,13 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 
         if (gPS5ControllerLogVisible) {
             const char *steps[] = {
-                _l(_STR_PS5_IDLE), "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT",
-                "A_OR_CROSS", "B_OR_CIRCLE", "X_OR_SQUARE", "Y_OR_TRIANGLE",
-                "LB_L1", "RB_R1", "LT_L2", "RT_R2", "VIEW_SELECT",
-                "MENU_START", "L3", "R3", "LEFT_STICK_MOVE", "RIGHT_STICK_MOVE", NULL};
+                _l(_STR_PS5_IDLE), _l(_STR_PS5_DPAD_UP), _l(_STR_PS5_DPAD_DOWN),
+                _l(_STR_PS5_DPAD_LEFT), _l(_STR_PS5_DPAD_RIGHT),
+                _l(_STR_PS5_A_CROSS), _l(_STR_PS5_B_CIRCLE), _l(_STR_PS5_X_SQUARE),
+                _l(_STR_PS5_Y_TRIANGLE), _l(_STR_PS5_LB_L1), _l(_STR_PS5_RB_R1),
+                _l(_STR_PS5_LT_L2), _l(_STR_PS5_RT_R2), _l(_STR_PS5_VIEW_SELECT),
+                _l(_STR_PS5_MENU_START), _l(_STR_PS5_CTRL_L3), _l(_STR_PS5_CTRL_R3),
+                _l(_STR_PS5_LEFT_STICK_MOVE), _l(_STR_PS5_RIGHT_STICK_MOVE), NULL
             int panelX = 48;
             int panelY = 70;
             int panelW = screenWidth - 96;
