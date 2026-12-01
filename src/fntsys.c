@@ -9,6 +9,7 @@
 #include "include/renderman.h"
 #include "include/ioman.h"
 #include "include/utf8.h"
+#include "include/arabic_shaper.h"
 #include "include/util.h"
 #include "include/atlas.h"
 
@@ -688,6 +689,10 @@ static void fntRenderSubRTL(font_t *font, const char *startRTL, const char *stri
 
 int fntRenderString(int id, int x, int y, short aligned, size_t width, size_t height, const char *string, u64 colour)
 {
+    char *arabicBuffer = arabicShapeUtf8(string);
+    if (arabicBuffer)
+        string = arabicBuffer;
+
     // wait for font lock to unlock
     WaitSema(gFontSemaId);
     font_t *font = &fonts[id];
@@ -795,7 +800,9 @@ int fntRenderString(int id, int x, int y, short aligned, size_t width, size_t he
         fntRenderSubRTL(font, startRTL, string, glyphRTL, pen_xRTL, y);
     }
 
-    return rmUnScaleX(pen_x);
+    int renderResult = rmUnScaleX(pen_x);
+    free(arabicBuffer);
+    return renderResult;
 }
 #endif
 
@@ -858,6 +865,11 @@ void fntFitString(int id, char *string, size_t width)
 
 int fntCalcDimensions(int id, const char *str)
 {
+#ifdef __RTL
+    char *arabicBuffer = arabicShapeUtf8(str);
+    if (arabicBuffer)
+        str = arabicBuffer;
+#endif
     int w = 0;
 
     WaitSema(gFontSemaId);
@@ -894,5 +906,8 @@ int fntCalcDimensions(int id, const char *str)
         w += glyph->shx >> 6;
     }
 
+    #ifdef __RTL
+    free(arabicBuffer);
+#endif
     return w;
 }

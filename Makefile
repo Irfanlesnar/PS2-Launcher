@@ -29,7 +29,7 @@ EXTRA_FEATURES ?= 0
 
 # Set RTL and IGS based on EXTRA_FEATURES, but allow user overrides
 #Enables/disables Right-To-Left (RTL) language support
-RTL ?= $(EXTRA_FEATURES)
+RTL ?= 1
 #Enables/disables In Game Screenshot (IGS). NB: It depends on GSM and IGR to work
 IGS ?= $(EXTRA_FEATURES)
 
@@ -71,7 +71,7 @@ ifneq ($(GIT_TAG),latest)
 endif
 endif
 
-FRONTEND_OBJS = pad.o xparam.o fntsys.o renderman.o menusys.o OSDHistory.o system.o lang.o lang_internal.o config.o hdd.o dialogs.o \
+FRONTEND_OBJS = pad.o xparam.o fntsys.o arabic_shaper.o renderman.o menusys.o OSDHistory.o system.o lang.o lang_internal.o config.o hdd.o dialogs.o \
 		dia.o ioman.o texcache.o themes.o supportbase.o bdmsupport.o ethsupport.o hddsupport.o zso.o lz4.o \
 		appsupport.o gui.o guigame.o textures.o opl.o atlas.o nbns.o httpclient.o gsm.o cheatman.o sound.o ps2cnf.o
 
@@ -96,13 +96,13 @@ PNG_ASSETS = loader Instagram_icon logo square cross circle triangle focus
 
 COVER_ASSETS = $(basename $(notdir $(wildcard covers/*.png)))
 
-GFX_OBJS = $(PNG_ASSETS:%=%_png.o) $(COVER_ASSETS:%=%_png.o) ps5_cover_assets.o roboto_regular.o roboto_bold.o roboto_semi_bold.o icon_sys.o icon_icn.o
+GFX_OBJS = $(PNG_ASSETS:%=%_png.o) $(COVER_ASSETS:%=%_png.o) ps5_cover_assets.o roboto_regular.o roboto_bold.o roboto_semi_bold.o icon_sys.o icon_icn.o font_Arabic.o lang_Arabic.o
 
 AUDIO_OBJS =	boot.o cancel.o confirm.o cursor.o message.o transition.o bd_connect.o bd_disconnect.o game_launch.o
 
 MISC_OBJS =	icon_sys_A.o icon_sys_J.o icon_sys_C.o conf_theme_OPL.o
 
-TRANSLATIONS =
+TRANSLATIONS = Arabic
 
 EE_BIN = opl.elf
 EE_BIN_STRIPPED = opl_stripped.elf
@@ -224,7 +224,7 @@ EE_LDFLAGS += -fdata-sections -ffunction-sections -Wl,--gc-sections
 
 ifdef PS2SDK
 
-all:
+all: download_lwNBD languages
 	echo "Building Open PS2 Loader $(OPL_VERSION)..."
 	echo "-Interface"
 ifneq ($(NOT_PACKED),1)
@@ -331,7 +331,7 @@ clean:	download_lwNBD
 
 realclean: clean
 	echo "-Language"
-	rm -fr $(LNG_SRC_DIR) $(LNG_DIR)lang_*.lng
+	rm -f $(ENGLISH_TEMPLATE_YML) $(ENGLISH_LNG) $(LNG_DIR)lang_*.lng
 
 rebuild: clean all
 
@@ -370,7 +370,7 @@ $(EE_BIN_STRIPPED): $(EE_BIN)
 	echo "Stripping..."
 	$(EE_STRIP) -o $@ $<
 
-$(EE_BIN_PACKED): $(EE_BIN_STRIPPED)
+$(EE_BIN_PACKED): $(EE_BIN_STRIPPED) languages
 	echo "Compressing..."
 	ps2-packer $< $@ > /dev/null
 
@@ -713,6 +713,13 @@ $(EE_ASM_DIR)roboto_bold.c: thirdparty/roboto_bold.ttf | $(EE_ASM_DIR)
 $(EE_ASM_DIR)roboto_semi_bold.c: thirdparty/roboto_semi_bold.ttf | $(EE_ASM_DIR)
 	$(BIN2C) $< $@ $(*F)_raw
 
+# Embed the Arabic font and compiled translation in the PS2 executable.
+$(EE_ASM_DIR)font_Arabic.c: lng_src/thirdparty/font_Arabic.ttf | $(EE_ASM_DIR)
+	$(BIN2C) $< $@ font_Arabic_raw
+
+$(EE_ASM_DIR)lang_Arabic.c: $(LNG_DIR)lang_Arabic.lng | $(EE_ASM_DIR)
+	$(BIN2C) $< $@ lang_Arabic_raw
+
 $(EE_ASM_DIR)icon_sys.c: gfx/icon.sys | $(EE_ASM_DIR)
 	$(BIN2C) $< $@ $(*F)
 
@@ -815,7 +822,7 @@ download_lng:
 	-[ -f ./download_lng.sh ] && ./download_lng.sh || true
 
 download_lwNBD:
-	-[ -f ./download_lwNBD.sh ] && ./download_lwNBD.sh || true
+	bash ./download_lwNBD.sh
 
 download_cfla:
 	-[ -f ./download_cfla.sh ] && ./download_cfla.sh || true
@@ -832,11 +839,13 @@ $(ENGLISH_TEMPLATE_YML): $(BASE_LANGUAGE) $(LANG_COMPILER)
 $(ENGLISH_LNG): $(ENGLISH_TEMPLATE_YML) $(BASE_LANGUAGE) $(LANG_COMPILER)
 	python3 $(LANG_COMPILER) --make_lng --base $(BASE_LANGUAGE) --translation $< $@
 
-$(INTERNAL_LANGUAGE_C):
-	@echo "Using static internal english translation source: $@"
+$(INTERNAL_LANGUAGE_C): $(BASE_LANGUAGE) $(LANG_COMPILER)
+	python3 $(LANG_COMPILER) --make_source --base $< $@
 
-$(INTERNAL_LANGUAGE_H):
-	@echo "Using static internal english translation header: $@"
+$(INTERNAL_LANGUAGE_H): $(BASE_LANGUAGE) $(LANG_COMPILER)
+	python3 $(LANG_COMPILER) --make_header --base $< $@
+
+$(EE_BIN): languages
 
 ifndef PS2SDK
 ps2sdk-not-setup:

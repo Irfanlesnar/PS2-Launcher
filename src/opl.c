@@ -1537,6 +1537,12 @@ static void _loadConfig()
     }
 
     applyAutomaticInternalHDDMode();
+
+    // First run (or no saved language preference): prefer Arabic when installed.
+    // Apply this only here, after the theme and GUI systems have been initialized.
+    if (langID == -1)
+        langID = lngFindGuiID("Arabic");
+
     applyConfig(themeID, langID, 0);
 
     lscret = result;
@@ -3160,18 +3166,14 @@ static void init(void)
     }
 
 
-    // queue deffered init of sound effects, which will take place after the preceding initialization steps within the queue are complete.
-    ioPutRequest(IO_CUSTOM_SIMPLEACTION, &deferredAudioInit);
+    // Sound initialization is queued after the GUI/menu initialization request in main().
 }
 
 static void deferredInit(void)
 {
-
-    // inform GUI main init part is over
-    struct gui_update_t *id = guiOpCreate(GUI_INIT_DONE);
-    guiDeferUpdate(id);
-
+    struct gui_update_t *id;
     int device = gDefaultDevice;
+
     if (!list_support[device].support) {
         int i;
         for (i = 0; i < MODE_COUNT; i++) {
@@ -3182,11 +3184,15 @@ static void deferredInit(void)
         }
     }
 
+    /* Select the game list before signaling that the splash screen may end. */
     if (list_support[device].support && (list_support[device].menuItem.current || gPS5Mode)) {
         id = guiOpCreate(GUI_OP_SELECT_MENU);
         id->menu.menu = &list_support[device].menuItem;
         guiDeferUpdate(id);
     }
+
+    id = guiOpCreate(GUI_INIT_DONE);
+    guiDeferUpdate(id);
 }
 
 static void deferredAudioInit(void)
@@ -3416,8 +3422,10 @@ int main(int argc, char *argv[])
     // until this point in the code is reached, only PREINIT_LOG macro should be used
     LOG_ENABLE();
 
-    // queue deffered init which shuts down the intro screen later
+    // Build and select the initial menu before the optional sound assets are loaded.
+    // This lets the new launcher leave the splash screen as soon as GUI initialization is complete.
     ioPutRequest(IO_CUSTOM_SIMPLEACTION, &deferredInit);
+    ioPutRequest(IO_CUSTOM_SIMPLEACTION, &deferredAudioInit);
 
     guiIntroLoop();
     guiMainLoop();

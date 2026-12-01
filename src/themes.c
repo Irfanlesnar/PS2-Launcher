@@ -908,44 +908,70 @@ extern int size_roboto_bold_raw;
 extern void *roboto_semi_bold_raw;
 extern int size_roboto_semi_bold_raw;
 
+static int gPS5FontLocale = -1;
+extern unsigned char font_Arabic_raw[];
+extern unsigned int size_font_Arabic_raw;
+
+static void ps5ReleaseFont(int *fontId)
+{
+    if (*fontId > FNT_DEFAULT)
+        fntRelease(*fontId);
+    *fontId = -1;
+}
+
+/* Synchronize NULD font faces with the selected language. */
+static void ps5ApplyLocaleFonts(void)
+{
+    int localeId = lngGetGuiValue();
+    int isArabic = localeId > 0 && strcmp(lngGetValue(), "Arabic") == 0;
+
+    if (localeId == gPS5FontLocale && gPS5RegFont >= 0)
+        return;
+
+    ps5ReleaseFont(&gPS5HeaderFont);
+    ps5ReleaseFont(&gPS5TitleFont);
+    ps5ReleaseFont(&gPS5SmallFont);
+    ps5ReleaseFont(&gPS5SemiBoldFont);
+
+    gPS5RegFont = 0;
+    if (isArabic) {
+        if (fntLoadDefaultMem(font_Arabic_raw, (int)size_font_Arabic_raw) != 0)
+            LOG("THEMES Failed to restore embedded Arabic default font\n");
+        gPS5HeaderFont = fntLoadFileMem(font_Arabic_raw, (int)size_font_Arabic_raw, 20);
+        gPS5TitleFont = fntLoadFileMem(font_Arabic_raw, (int)size_font_Arabic_raw, 34);
+        gPS5SmallFont = fntLoadFileMem(font_Arabic_raw, (int)size_font_Arabic_raw, 13);
+        gPS5SemiBoldFont = fntLoadFileMem(font_Arabic_raw, (int)size_font_Arabic_raw, 16);
+        LOG("THEMES Loaded Arabic-capable NULD font faces (20/34/13/16)\n");
+    } else if (localeId == 0) {
+        if (fntLoadDefaultMem(&roboto_regular_raw, size_roboto_regular_raw) != 0)
+            LOG("THEMES Failed to restore Roboto default font\n");
+        gPS5HeaderFont = fntLoadFileMem(&roboto_bold_raw, size_roboto_bold_raw, 20);
+        gPS5TitleFont = fntLoadFileMem(&roboto_bold_raw, size_roboto_bold_raw, 34);
+        gPS5SmallFont = fntLoadFileMem(&roboto_regular_raw, size_roboto_regular_raw, 13);
+        gPS5SemiBoldFont = fntLoadFileMem(&roboto_semi_bold_raw, size_roboto_semi_bold_raw, 16);
+        LOG("THEMES Loaded Roboto NULD font faces (20/34/13/16)\n");
+    } else {
+        gPS5HeaderFont = 0;
+        gPS5TitleFont = 0;
+        gPS5SmallFont = 0;
+        gPS5SemiBoldFont = 0;
+    }
+
+    if (gPS5HeaderFont < 0) gPS5HeaderFont = 0;
+    if (gPS5TitleFont < 0) gPS5TitleFont = 0;
+    if (gPS5SmallFont < 0) gPS5SmallFont = 0;
+    if (gPS5SemiBoldFont < 0) gPS5SemiBoldFont = 0;
+    gPS5BoldFont = gPS5HeaderFont;
+    if (gTheme) gTheme->fonts[0] = 0;
+    gPS5FontLocale = localeId;
+}
+
 static void initPS5MaskTextures(void)
 {
     if (gPS5MasksInitialized) return;
-
-    // 1. Override slot 0 default font with embedded roboto_regular.ttf
-    if (fntLoadDefaultMem(&roboto_regular_raw, size_roboto_regular_raw) == 0) {
-        LOG("THEMES Overrode default slot 0 font with embedded roboto_regular\n");
-    } else {
-        LOG("THEMES Failed to override slot 0 with embedded roboto_regular!\n");
-    }
-
-    // Set default system theme font slot to 0
-    if (gTheme) {
-        gTheme->fonts[0] = 0;
-    }
-
-    // Set gPS5RegFont to use default slot 0 (Roboto Regular)
+    /* Do not overwrite slot zero: it already contains the selected language font. */
+    if (gTheme) gTheme->fonts[0] = 0;
     gPS5RegFont = 0;
-
-    // 2. Load embedded roboto_bold.ttf into Header and Title fonts
-    gPS5HeaderFont = fntLoadFileMem(&roboto_bold_raw, size_roboto_bold_raw, 20);
-    gPS5TitleFont = fntLoadFileMem(&roboto_bold_raw, size_roboto_bold_raw, 34);
-    gPS5SmallFont = fntLoadFileMem(&roboto_regular_raw, size_roboto_regular_raw, 13);
-    gPS5SemiBoldFont = fntLoadFileMem(&roboto_semi_bold_raw, size_roboto_semi_bold_raw, 16);
-    gPS5BoldFont = gPS5HeaderFont; // Compatibility fallback
-    if (gPS5HeaderFont != -1 && gPS5TitleFont != -1) {
-        LOG("THEMES Loaded PS5 bold header (20) and title (34) fonts from embedded roboto_bold\n");
-    } else {
-        LOG("THEMES Failed to load embedded roboto_bold!\n");
-        if (gPS5HeaderFont == -1) gPS5HeaderFont = 0;
-        if (gPS5TitleFont == -1) gPS5TitleFont = 0;
-        gPS5BoldFont = 0;
-    }
-    if (gPS5SemiBoldFont == -1)
-        gPS5SemiBoldFont = gPS5RegFont;
-    if (gPS5SmallFont == -1) {
-        gPS5SmallFont = 0;
-    }
 
     int width = 128;
     int height = 128;
@@ -1353,6 +1379,60 @@ static void rmDrawRoundedSquareThumbnailWide(GSTEXTURE *texture, int x, int y, i
     rmDrawRawQuad(&gPS5InvMaskTex, X2, Y0, X3, Y1, tw - tr, 0, tw, tr, maskColor);
     rmDrawRawQuad(&gPS5InvMaskTex, X0, Y2, X1, Y3, 0, th - tr, tr, th, maskColor);
     rmDrawRawQuad(&gPS5InvMaskTex, X2, Y2, X3, Y3, tw - tr, th - tr, tw, th, maskColor);
+}
+
+/* NULD-style portrait cover rendering: keep the complete cover visible instead of center-cropping it to a square. */
+static void rmDrawRoundedCoverThumbnailWide(GSTEXTURE *texture, int x, int y, int w, int h, int r)
+{
+    int X0, X1, X2, X3;
+    int Y0, Y1, Y2, Y3;
+    int tw, th, tr;
+    u64 maskColor = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x80);
+
+    if (!texture || !texture->Mem || texture->Width <= 0 || texture->Height <= 0 || w <= 0 || h <= 0)
+        return;
+
+    if (r > w / 2)
+        r = w / 2;
+    if (r > h / 2)
+        r = h / 2;
+
+    X0 = rmScaleX(rmWideScale(x));
+    X1 = rmScaleX(rmWideScale(x + r));
+    X2 = rmScaleX(rmWideScale(x + w - r));
+    X3 = rmScaleX(rmWideScale(x + w));
+    Y0 = rmScaleY(y);
+    Y1 = rmScaleY(y + r);
+    Y2 = rmScaleY(y + h - r);
+    Y3 = rmScaleY(y + h);
+
+    gsKit_TexManager_bind(gsGlobal, texture);
+    gsKit_prim_sprite_texture(gsGlobal, texture,
+                              X0 + fRenderXOff, Y0 + fRenderYOff,
+                              0.0f, 0.0f,
+                              X3 + fRenderXOff, Y3 + fRenderYOff,
+                              texture->Width, texture->Height, order, gDefaultCol);
+    order++;
+
+    tw = gPS5InvMaskTex.Width;
+    th = gPS5InvMaskTex.Height;
+    tr = tw / 4;
+
+    rmDrawRawQuad(&gPS5InvMaskTex, X0, Y0, X1, Y1, 0, 0, tr, tr, maskColor);
+    rmDrawRawQuad(&gPS5InvMaskTex, X2, Y0, X3, Y1, tw - tr, 0, tw, tr, maskColor);
+    rmDrawRawQuad(&gPS5InvMaskTex, X0, Y2, X1, Y3, 0, th - tr, tr, th, maskColor);
+    rmDrawRawQuad(&gPS5InvMaskTex, X2, Y2, X3, Y3, tw - tr, th - tr, tw, th, maskColor);
+}
+
+static int ps5CarouselCoverWidthForHeight(int height)
+{
+    int aspectWidth = rmGetAspectWidth();
+
+    if (aspectWidth <= 0)
+        return (height * 70 + 50) / 100;
+
+    /* Keep the cover at a 0.70 display aspect after widescreen X compensation. */
+    return (height * 70 * 4 + (aspectWidth * 50)) / (100 * aspectWidth);
 }
 
 static int ps5CarouselSquareWidthForHeight(int height)
@@ -2546,26 +2626,26 @@ static const char *getPS5DeviceLabel(item_list_t *support)
         return "";
 
     if (support->mode == HDD_MODE)
-        return "Internal HDD APA";
+        return _l(_STR_PS5_DEVICE_INTERNAL_HDD);
 
     if (support->mode == ETH_MODE)
-        return "SMB";
+        return _l(_STR_PS5_DEVICE_SMB);
 
     if (support->mode >= BDM_MODE && support->mode < ETH_MODE) {
         bdm_device_data_t *bdmData = (bdm_device_data_t *)support->priv;
         if (bdmData != NULL) {
             switch (bdmData->bdmDeviceType) {
                 case BDM_TYPE_USB:
-                    return "USB";
+                    return _l(_STR_PS5_DEVICE_USB);
                 case BDM_TYPE_SDC:
-                    return "MX4SIO";
+                    return _l(_STR_PS5_DEVICE_MX4SIO);
                 case BDM_TYPE_ATA:
-                    return "Internal HDD GPT/MBR";
+                    return _l(_STR_PS5_DEVICE_HDD_GPT);
                 case BDM_TYPE_ILINK:
-                    return "iLink";
+                    return _l(_STR_PS5_DEVICE_ILINK);
             }
         }
-        return "BDM";
+        return _l(_STR_PS5_DEVICE_BDM);
     }
 
     return "";
@@ -2602,7 +2682,7 @@ static void drawPS5SmbDialogOverlay(void)
     rmDrawRoundedRect(dlgX - 1, dlgY - 1, dlgW + 2, dlgH + 2, 8, GS_SETREG_RGBA(0x30, 0x30, 0x30, 0x80));
     rmDrawRoundedRect(dlgX, dlgY, dlgW, dlgH, 7, GS_SETREG_RGBA(0x08, 0x08, 0x08, 0xFA));
 
-    fntRenderString(gPS5TitleFont, dlgX + 24, dlgY + 22, ALIGN_LEFT, 0, 0, "SMB Games", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+    fntRenderString(gPS5TitleFont, dlgX + 24, dlgY + 22, ALIGN_LEFT, 0, 0, _l(_STR_PS5_SMB_GAMES_TITLE), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
     if (gPS5SmbDialogState == 2) {
         GSTEXTURE *loader = thmGetTexture(LOADER_ICON);
@@ -2620,12 +2700,12 @@ static void drawPS5SmbDialogOverlay(void)
     if (gPS5SmbDialogState == 1) {
         int yesX = dlgX + dlgW - 150;
         int noX = dlgX + dlgW - 74;
-        fntRenderString(gPS5SmbDialogFocus ? gPS5SemiBoldFont : gPS5RegFont, yesX, btnY, ALIGN_CENTER | ALIGN_VCENTER, 0, 0, "Yes",
+        fntRenderString(gPS5SmbDialogFocus ? gPS5SemiBoldFont : gPS5RegFont, yesX, btnY, ALIGN_CENTER | ALIGN_VCENTER, 0, 0, _l(_STR_PS5_YES),
             gPS5SmbDialogFocus ? GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80) : GS_SETREG_RGBA(0x78, 0x78, 0x78, 0x70));
-        fntRenderString(!gPS5SmbDialogFocus ? gPS5SemiBoldFont : gPS5RegFont, noX, btnY, ALIGN_CENTER | ALIGN_VCENTER, 0, 0, "No",
+        fntRenderString(!gPS5SmbDialogFocus ? gPS5SemiBoldFont : gPS5RegFont, noX, btnY, ALIGN_CENTER | ALIGN_VCENTER, 0, 0, _l(_STR_PS5_NO),
             !gPS5SmbDialogFocus ? GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80) : GS_SETREG_RGBA(0x78, 0x78, 0x78, 0x70));
     } else if (gPS5SmbDialogState == 3 || gPS5SmbDialogState == 4) {
-        drawPS5RightIconAndText(CIRCLE_ICON, "Close", gPS5SemiBoldFont, dlgX + dlgW - 24, btnY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+        drawPS5RightIconAndText(CIRCLE_ICON, _l(_STR_PS5_CLOSE), gPS5SemiBoldFont, dlgX + dlgW - 24, btnY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
     }
 }
 
@@ -2647,7 +2727,7 @@ static void drawPS5SmbCheckDialogOverlay(void)
     rmDrawRoundedRect(dlgX - 1, dlgY - 1, dlgW + 2, dlgH + 2, 8, GS_SETREG_RGBA(0x30, 0x30, 0x30, 0x80));
     rmDrawRoundedRect(dlgX, dlgY, dlgW, dlgH, 7, GS_SETREG_RGBA(0x08, 0x08, 0x08, 0xFA));
 
-    fntRenderString(gPS5TitleFont, dlgX + 24, dlgY + 22, ALIGN_LEFT, 0, 0, "Check SMB Connection", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+    fntRenderString(gPS5TitleFont, dlgX + 24, dlgY + 22, ALIGN_LEFT, 0, 0, _l(_STR_PS5_CHECK_SMB_CONNECTION), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
     if (gPS5SmbCheckDialogState == 1) {
         GSTEXTURE *loader = thmGetTexture(LOADER_ICON);
@@ -2663,7 +2743,7 @@ static void drawPS5SmbCheckDialogOverlay(void)
     }
 
     if (gPS5SmbCheckDialogState == 2 || gPS5SmbCheckDialogState == 3) {
-        drawPS5RightIconAndText(CIRCLE_ICON, "Close", gPS5SemiBoldFont, dlgX + dlgW - 24, btnY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+        drawPS5RightIconAndText(CIRCLE_ICON, _l(_STR_PS5_CLOSE), gPS5SemiBoldFont, dlgX + dlgW - 24, btnY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
     }
 }
 
@@ -2722,29 +2802,122 @@ void ps5RetryMissingCoverCache(void)
 
 int gPS5AlphaIdx = 0; // Global alphabet index (starts at '#')
 
+static int ps5UsesArabicAlphabet(void)
+{
+    return lngGetGuiValue() > 0 && strcmp(lngGetValue(), "Arabic") == 0;
+}
+
+static const unsigned int gPS5ArabicAlphabet[] = {
+    0x0627, 0x0628, 0x062A, 0x062B, 0x062C, 0x062D, 0x062E,
+    0x062F, 0x0630, 0x0631, 0x0632, 0x0633, 0x0634, 0x0635,
+    0x0636, 0x0637, 0x0638, 0x0639, 0x063A, 0x0641, 0x0642,
+    0x0643, 0x0644, 0x0645, 0x0646, 0x0647, 0x0648, 0x064A
+};
+
+static const char *gPS5ArabicAlphabetLabels[] = {
+    "#", "ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز",
+    "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل",
+    "م", "ن", "ه", "و", "ي"
+};
+
+static const char *gPS5LatinAlphabetLabels[] = {
+    "#", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L",
+    "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"
+};
+
+static int ps5AlphabetMaxIndex(void)
+{
+    return ps5UsesArabicAlphabet()
+        ? (int)(sizeof(gPS5ArabicAlphabet) / sizeof(gPS5ArabicAlphabet[0]))
+        : (int)(sizeof(gPS5LatinAlphabetLabels) / sizeof(gPS5LatinAlphabetLabels[0])) - 1;
+}
+
+static const char *ps5AlphabetLabel(int index)
+{
+    if (index < 0 || index > ps5AlphabetMaxIndex())
+        return "#";
+    return ps5UsesArabicAlphabet() ? gPS5ArabicAlphabetLabels[index] : gPS5LatinAlphabetLabels[index];
+}
+
+static unsigned int ps5FirstUtf8Codepoint(const unsigned char *s)
+{
+    unsigned char a, b, c, d;
+
+    if (!s || !s[0])
+        return 0;
+    a = s[0];
+    if (a < 0x80)
+        return a;
+    if ((a & 0xE0) == 0xC0 && s[1] && (s[1] & 0xC0) == 0x80)
+        return ((unsigned int)(a & 0x1F) << 6) | (s[1] & 0x3F);
+    if ((a & 0xF0) == 0xE0 && s[1] && s[2] &&
+        (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80)
+        return ((unsigned int)(a & 0x0F) << 12) | ((unsigned int)(s[1] & 0x3F) << 6) | (s[2] & 0x3F);
+    if ((a & 0xF8) == 0xF0 && s[1] && s[2] && s[3] &&
+        (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80 && (s[3] & 0xC0) == 0x80) {
+        d = s[3];
+        c = s[2];
+        b = s[1];
+        return ((unsigned int)(a & 0x07) << 18) | ((unsigned int)(b & 0x3F) << 12) |
+               ((unsigned int)(c & 0x3F) << 6) | (d & 0x3F);
+    }
+    return 0;
+}
+
+static unsigned int ps5NormalizeArabicInitial(unsigned int cp)
+{
+    switch (cp) {
+        case 0x0622: case 0x0623: case 0x0625: case 0x0627: case 0x0621:
+            return 0x0627; /* Alef and Hamza group */
+        case 0x0624: return 0x0648;
+        case 0x0626: return 0x064A;
+        case 0x0629: return 0x0647;
+        case 0x0649: return 0x064A;
+        case 0x067E: return 0x0628; /* Peh */
+        case 0x0686: return 0x062C; /* Tcheh */
+        case 0x0698: return 0x0632; /* Jeh */
+        case 0x06A9: case 0x06AF: return 0x0643; /* Keheh/Gaf */
+        case 0x06CC: return 0x064A; /* Farsi Yeh */
+        default: return cp;
+    }
+}
+
 static int ps5TitleMatchesAlpha(const char *title, int alphaIdx)
 {
-    char firstChar;
-
     if (alphaIdx <= 0)
         return 1;
     if (title == NULL || title[0] == '\0')
         return 0;
 
-    firstChar = title[0];
-    if (firstChar >= 'a' && firstChar <= 'z')
-        firstChar -= 32;
-
-    return firstChar >= 'A' && firstChar <= 'Z' && (firstChar - 'A' + 1) == alphaIdx;
+    if (ps5UsesArabicAlphabet()) {
+        unsigned int first = ps5NormalizeArabicInitial(ps5FirstUtf8Codepoint((const unsigned char *)title));
+        int i;
+        for (i = 0; i < (int)(sizeof(gPS5ArabicAlphabet) / sizeof(gPS5ArabicAlphabet[0])); ++i) {
+            if (gPS5ArabicAlphabet[i] == first)
+                return (i + 1) == alphaIdx;
+        }
+        return 0;
+    } else {
+        char firstChar = title[0];
+        if (firstChar >= 'a' && firstChar <= 'z')
+            firstChar -= 32;
+        return firstChar >= 'A' && firstChar <= 'Z' && (firstChar - 'A' + 1) == alphaIdx;
+    }
 }
 
 void ps5JumpToAlphabetGame(int targetIdx)
 {
     extern menu_list_t *menuGetSelectedItem(void);
     menu_list_t *selectedItem = menuGetSelectedItem();
+    int maxIdx = ps5AlphabetMaxIndex();
+
+    if (targetIdx < 0)
+        targetIdx = 0;
+    if (targetIdx > maxIdx)
+        targetIdx = maxIdx;
     if (!selectedItem || !selectedItem->item || !selectedItem->item->submenu)
         return;
-        
+
     submenu_list_t *curr = selectedItem->item->submenu;
     submenu_list_t *match = NULL;
 
@@ -2769,6 +2942,10 @@ void ps5MoveAlphabetGame(int direction)
     extern int gPS5SortMode;
     menu_list_t *selectedItem = menuGetSelectedItem();
     int idx;
+    int maxIdx = ps5AlphabetMaxIndex();
+
+    if (gPS5AlphaIdx > maxIdx)
+        gPS5AlphaIdx = maxIdx;
 
     if (!selectedItem || !selectedItem->item || !selectedItem->item->submenu)
         return;
@@ -2777,15 +2954,15 @@ void ps5MoveAlphabetGame(int direction)
         idx = gPS5AlphaIdx + (direction > 0 ? 1 : -1);
         if (idx < 0)
             idx = 0;
-        else if (idx > 26)
-            idx = 26;
+        else if (idx > maxIdx)
+            idx = maxIdx;
         gPS5AlphaIdx = idx;
         ps5JumpToAlphabetGame(idx);
         return;
     }
 
     if (direction > 0) {
-        for (idx = gPS5AlphaIdx + 1; idx <= 26; idx++) {
+        for (idx = gPS5AlphaIdx + 1; idx <= maxIdx; idx++) {
             submenu_list_t *curr = selectedItem->item->submenu;
             while (curr) {
                 if (themeGameItemIsAvailable(selectedItem->item->userdata, curr->item.id) && ps5TitleMatchesAlpha(submenuItemGetText(&curr->item), idx)) {
@@ -2820,11 +2997,11 @@ void ps5MoveAlphabetGame(int direction)
     }
 }
 
-
 static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, struct theme_element *elem)
 {
-    // Initialize Fonts and Mask Textures if not loaded
+    // Initialize masks and preserve the font for the active locale.
     initPS5MaskTextures();
+    ps5ApplyLocaleFonts();
     gPS5TextureFrame++;
     gPS5TextureLoadsThisFrame = 0;
     ps5CompleteAsyncTextureLoad();
@@ -2903,19 +3080,24 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
     }
 
     // Header Navigation (Top Left & Top Right)
+    const char *gamesTabText = _l(_STR_PS5_GAMES);
+    const char *appsTabText = _l(_STR_APPS);
+    const char *settingsTabText = _l(_STR_SETTINGS);
     const int gamesX = 50;
-    const int appsX = 140;
-    const int settingsX = 220;
     const int l1X = 30;
+    int appsX;
+    int settingsX;
     int l1Width = rmUnScaleX(fntCalcDimensions(gPS5SmallFont, "L1"));
     int tabTextGap = gamesX - (l1X + l1Width);
-    int settingsR1X = settingsX + rmUnScaleX(fntCalcDimensions(gPS5RegFont, "Settings")) + tabTextGap;
+    appsX = gamesX + rmUnScaleX(fntCalcDimensions(gPS5RegFont, gamesTabText)) + 28;
+    settingsX = appsX + rmUnScaleX(fntCalcDimensions(gPS5RegFont, appsTabText)) + 28;
+    int settingsR1X = settingsX + rmUnScaleX(fntCalcDimensions(gPS5RegFont, settingsTabText)) + tabTextGap;
 
-    fntRenderString(gPS5ActiveTab == 0 ? gPS5SemiBoldFont : gPS5RegFont, gamesX, 20, ALIGN_LEFT, 0, 0, "Games",
+    fntRenderString(gPS5ActiveTab == 0 ? gPS5SemiBoldFont : gPS5RegFont, gamesX, 20, ALIGN_LEFT, 0, 0, _l(_STR_PS5_GAMES),
         gPS5ActiveTab == 0 ? GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80) : GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
-    fntRenderString(gPS5ActiveTab == 2 ? gPS5SemiBoldFont : gPS5RegFont, appsX, 20, ALIGN_LEFT, 0, 0, "Apps",
+    fntRenderString(gPS5ActiveTab == 2 ? gPS5SemiBoldFont : gPS5RegFont, appsX, 20, ALIGN_LEFT, 0, 0, _l(_STR_APPS),
         gPS5ActiveTab == 2 ? GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80) : GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
-    fntRenderString(gPS5ActiveTab == 1 ? gPS5SemiBoldFont : gPS5RegFont, settingsX, 20, ALIGN_LEFT, 0, 0, "Settings",
+    fntRenderString(gPS5ActiveTab == 1 ? gPS5SemiBoldFont : gPS5RegFont, settingsX, 20, ALIGN_LEFT, 0, 0, _l(_STR_SETTINGS),
         gPS5ActiveTab == 1 ? GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80) : GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
     // Small L1/R1 indicators (smaller font size, offset adjusted for alignment)
     fntRenderString(gPS5SemiBoldFont, l1X, 27, ALIGN_LEFT, 0.70f, 0.70f, "L1", GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x50));
@@ -2964,10 +3146,10 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                 logoAlpha = 0.0f;
             }
 
-            if (gPS5ShowCoverImages) {
+            if (gPS5ShowGamesLogo) {
                 net_req_t *selCache = findNetCacheEntryForGame(selTitle, selectedStartup, selectedPrefix);
 
-                if (!gPS5ShowCoverImages || !selectedVisibleInAlpha) {
+                if (!selectedVisibleInAlpha) {
                     logoAlpha = 0.0f;
                 } else if (selCache && selCache->logoPath[0] != '\0') {
                     selCache->lastLogoFrame = gPS5TextureFrame;
@@ -3087,19 +3269,17 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                             t = 1.0f;
                         t = t * t * (3.0f - 2.0f * t);
 
-                        int maxCardWidth = ps5CarouselSquareWidthForHeight(130);
-                        float itemStep = (float)(maxCardWidth - 12);
-                        float cx = 120.0f + distSigned * itemStep;
+                        float itemStep = (float)screenWidth * 0.20f;
+                        float cx = (float)(screenWidth * 0.5f) + distSigned * itemStep;
                         submenu_list_t *curr_item = count_curr;
                         net_req_t *cacheEntry = NULL;
                         if (cx > -220.0f && cx < (float)(screenWidth + 220))
                             cacheEntry = preparePS5CarouselCardMedia(menu, curr_item, gameTitleText, isUnplugged, allowDeviceProbe);
                         if (cx > -90.0f && cx < (float)(screenWidth + 90)) {
-                            int height = (int)(80.0f + t * 50.0f);
-                    int width = ps5CarouselSquareWidthForHeight(height);
-                    int hw = width / 2;
-                    int x1 = (int)cx - hw;
-                    int y1 = 96; // Anchor at the top edge for downward scaling!
+                            int height = (int)(158.0f + t * 62.0f);
+                    int width = ps5CarouselCoverWidthForHeight(height);
+                    int x1 = (int)cx - (width / 2);
+                    int y1 = (screenHeight - height) / 2;
 
                     // Dynamic Alpha based on distance from focus
                     int cardAlpha = (int)(0x22 + t * (0x74 - 0x22));
@@ -3113,9 +3293,9 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                     if (cacheEntry && cacheEntry->state == 2 && cacheEntry->coverPath[0] != '\0')
                         hasCover = (cacheEntry->hasTex == 1);
 
-                    if (gPS5ShowGamesLogo && hasCover && cacheEntry) {
-                        rmDrawRoundedRectWide(x1, y1, width, height, 12, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x80));
-                        rmDrawRoundedSquareThumbnailWide(&cacheEntry->coverTex, x1, y1, width, height, 12);
+                    if (gPS5ShowCoverImages && hasCover && cacheEntry) {
+                        rmDrawRoundedRectWide(x1 - 3, y1 - 3, width + 6, height + 6, 14, GS_SETREG_RGBA(0x00, 0x00, 0x00, (int)(0x38 + t * 0x50)));
+                        rmDrawRoundedCoverThumbnailWide(&cacheEntry->coverTex, x1, y1, width, height, 12);
                     } else {
                         // 1. Draw beautifully colored rounded card
                         rmDrawRoundedRectWide(x1, y1, width, height, 12, GS_SETREG_RGBA(cR, cG, cB, cardAlpha));
@@ -3153,7 +3333,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                         initials[initCount] = '\0';
 
                         // 3. Draw the game's initials elegantly in the center of the card
-                        float fontScale = ((float)height / 130.0f) * 0.70f;
+                        float fontScale = ((float)height / 220.0f) * 0.70f;
                         fntRenderString(gPS5BoldFont, cx, y1 + height / 2, ALIGN_CENTER | ALIGN_VCENTER, fontScale, fontScale, initials, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, cardAlpha * 2 / 3));
                     }
                         }
@@ -3195,7 +3375,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 
             if (selectedVisibleItem) {
                 const char *fullTitle = submenuItemGetText(&selectedVisibleItem->item);
-                fntRenderString(gPS5TitleFont, 50, 316, ALIGN_LEFT, 0, 0, fullTitle, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+                fntRenderString(gPS5TitleFont, 50, 76, ALIGN_LEFT, 0, 0, fullTitle, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
                 // Developer name (using Game ID lookup)
                 int sourceId;
@@ -3204,15 +3384,17 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                 if (support && support->itemGetStartup && !isUnplugged) {
                     startup = support->itemGetStartup(support, sourceId);
                 }
-                fntRenderString(gPS5RegFont, 50, 354, ALIGN_LEFT, 0, 0, getGameDeveloper(startup, fullTitle), GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
+                fntRenderString(gPS5RegFont, 50, 101, ALIGN_LEFT, 0, 0,
+                                (startup && startup[0] != '\0') ? startup : getGameDeveloper(startup, fullTitle),
+                                GS_SETREG_RGBA(0xA8, 0xA8, 0xA8, 0x70));
             } else {
-                fntRenderString(gPS5BoldFont, 320, 245, ALIGN_CENTER, 0, 0, "NO GAMES FOUND", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x2C));
+                fntRenderString(gPS5BoldFont, 320, 245, ALIGN_CENTER, 0, 0, _l(_STR_PS5_NO_GAMES), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x2C));
             }
 
         } else {
             // No games placeholder card/text
             // No games placeholder card/text
-            fntRenderString(gPS5BoldFont, 320, 245, ALIGN_CENTER, 0, 0, "NO GAMES FOUND", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x2C));
+            fntRenderString(gPS5BoldFont, 320, 245, ALIGN_CENTER, 0, 0, _l(_STR_PS5_NO_GAMES), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x2C));
         }
 
         // Draw bottom helper buttons in Games list (very bottom-left with 20px margin)
@@ -3220,15 +3402,15 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         extern int gSelectButton;
         int playIcon = gSelectButton == KEY_CIRCLE ? CIRCLE_ICON : CROSS_ICON;
         u64 actionColor = ps5FocusedGameAvailable ? GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80) : GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x50);
-        int nextX = drawPS5IconAndText(playIcon, "Play", gPS5SemiBoldFont, 50, helperY, actionColor);
-        nextX = drawPS5IconAndText(SQUARE_ICON, "Refresh", gPS5SemiBoldFont, nextX + 20, helperY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
-        drawPS5IconAndText(TRIANGLE_ICON, "Options", gPS5SemiBoldFont, nextX + 20, helperY, actionColor);
+        int nextX = drawPS5IconAndText(playIcon, _l(_STR_PS5_PLAY), gPS5SemiBoldFont, 50, helperY, actionColor);
+        nextX = drawPS5IconAndText(SQUARE_ICON, _l(_STR_REFRESH), gPS5SemiBoldFont, nextX + 20, helperY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+        drawPS5IconAndText(TRIANGLE_ICON, _l(_STR_OPTIONS), gPS5SemiBoldFont, nextX + 20, helperY, actionColor);
 
         // 5. Draw Vertical Alphabet Carousel at the right end of the screen
         if (item) {
-            static const char *gPS5AlphaChars = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
             extern int gPS5AlphaIdx;
             static float gPS5AlphaAnimPos = 0.0f;
+            int alphaMaxIndex = ps5AlphabetMaxIndex();
             
             // Track if user has pressed any navigation keys to set the gPS5UserHasNavigated flag
             if (!gPS5UserHasNavigated) {
@@ -3244,7 +3426,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             
             int alphabetX = 612;
             int i;
-            for (i = 0; i < 27; i++) {
+            for (i = 0; i <= alphaMaxIndex; i++) {
                 float diff = (float)i - gPS5AlphaAnimPos;
                 float absDiff = fabsf(diff);
                 
@@ -3254,7 +3436,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                     if (alphaVal < 0) alphaVal = 0;
                     if (alphaVal > 128) alphaVal = 128;
                     
-                    char letterStr[2] = { gPS5AlphaChars[i], '\0' };
+                    const char *letterStr = ps5AlphabetLabel(i);
                     
                     if (i == gPS5AlphaIdx) {
                         // Active letter: white, larger scale, bold
@@ -3308,9 +3490,9 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         rmDrawRect(0, headerBottom, screenWidth, 1, GS_SETREG_RGBA(0x38, 0x38, 0x38, 0x40));
         rmDrawRect(0, footerTop, screenWidth, 1, GS_SETREG_RGBA(0x38, 0x38, 0x38, 0x40));
 
-        fntRenderString(gPS5RegFont, gamesX, 20, ALIGN_LEFT, 0, 0, "Games", GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
-        fntRenderString(gPS5SemiBoldFont, appsX, 20, ALIGN_LEFT, 0, 0, "Apps", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
-        fntRenderString(gPS5RegFont, settingsX, 20, ALIGN_LEFT, 0, 0, "Settings", GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
+        fntRenderString(gPS5RegFont, gamesX, 20, ALIGN_LEFT, 0, 0, _l(_STR_PS5_GAMES), GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
+        fntRenderString(gPS5SemiBoldFont, appsX, 20, ALIGN_LEFT, 0, 0, _l(_STR_APPS), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+        fntRenderString(gPS5RegFont, settingsX, 20, ALIGN_LEFT, 0, 0, _l(_STR_SETTINGS), GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
         fntRenderString(gPS5SemiBoldFont, l1X, 27, ALIGN_LEFT, 0.70f, 0.70f, "L1", GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x50));
         fntRenderString(gPS5SemiBoldFont, settingsR1X, 27, ALIGN_LEFT, 0.70f, 0.70f, "R1", GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x50));
 
@@ -3366,11 +3548,11 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         }
 
         if (!gPS5AppsLoading && gPS5AppsItemCount <= 0)
-            fntRenderString(gPS5BoldFont, 320, 245, ALIGN_CENTER, 0, 0, "NO APPS FOUND", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x2C));
+            fntRenderString(gPS5BoldFont, 320, 245, ALIGN_CENTER, 0, 0, _l(_STR_PS5_NO_APPS), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x2C));
 
-        drawPS5IconAndText(CROSS_ICON, "Open", gPS5SemiBoldFont, 50, footerY,
+        drawPS5IconAndText(CROSS_ICON, _l(_STR_PS5_OPEN), gPS5SemiBoldFont, 50, footerY,
             (!gPS5AppsLoading && gPS5AppsItemCount > 0) ? GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80) : GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x50));
-        drawPS5IconAndText(SQUARE_ICON, "Refresh", gPS5SemiBoldFont, 150, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+        drawPS5IconAndText(SQUARE_ICON, _l(_STR_REFRESH), gPS5SemiBoldFont, 150, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
         if (gPS5AppsLoading)
             drawPS5DeviceLoadingOverlay();
@@ -3424,10 +3606,13 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 
         if (gPS5ControllerLogVisible) {
             const char *steps[] = {
-                "IDLE", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT",
-                "A_OR_CROSS", "B_OR_CIRCLE", "X_OR_SQUARE", "Y_OR_TRIANGLE",
-                "LB_L1", "RB_R1", "LT_L2", "RT_R2", "VIEW_SELECT",
-                "MENU_START", "L3", "R3", "LEFT_STICK_MOVE", "RIGHT_STICK_MOVE", NULL};
+                _l(_STR_PS5_IDLE), _l(_STR_PS5_DPAD_UP), _l(_STR_PS5_DPAD_DOWN),
+                _l(_STR_PS5_DPAD_LEFT), _l(_STR_PS5_DPAD_RIGHT),
+                _l(_STR_PS5_A_CROSS), _l(_STR_PS5_B_CIRCLE), _l(_STR_PS5_X_SQUARE),
+                _l(_STR_PS5_Y_TRIANGLE), _l(_STR_PS5_LB_L1), _l(_STR_PS5_RB_R1),
+                _l(_STR_PS5_LT_L2), _l(_STR_PS5_RT_R2), _l(_STR_PS5_VIEW_SELECT),
+                _l(_STR_PS5_MENU_START), _l(_STR_PS5_CTRL_L3), _l(_STR_PS5_CTRL_R3),
+                _l(_STR_PS5_LEFT_STICK_MOVE), _l(_STR_PS5_RIGHT_STICK_MOVE), NULL};
             int panelX = 48;
             int panelY = 70;
             int panelW = screenWidth - 96;
@@ -3459,14 +3644,14 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             fntFitString(gPS5SmallFont, ds2Line, panelW - 48);
 
             rmDrawRect(0, 0, screenWidth, screenHeight, GS_SETREG_RGBA(0, 0, 0, 0x80));
-            fntRenderString(gPS5SemiBoldFont, panelX, 24, ALIGN_LEFT, 0, 0, "Controller Log", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            fntRenderString(gPS5SemiBoldFont, panelX, 24, ALIGN_LEFT, 0, 0, _l(_STR_PS5_CONTROLLER_LOG), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
             rmDrawRoundedRect(panelX - 1, panelY - 1, panelW + 2, panelH + 2, 8, GS_SETREG_RGBA(0x30, 0x30, 0x30, 0x80));
             rmDrawRoundedRect(panelX, panelY, panelW, panelH, 7, GS_SETREG_RGBA(0x08, 0x08, 0x08, 0xFA));
 
-            snprintf(stepText, sizeof(stepText), "Step %d: %s", gPS5ControllerLogStep + 1, steps[gPS5ControllerLogStep] ? steps[gPS5ControllerLogStep] : "DONE");
-            snprintf(capturedText, sizeof(capturedText), "Captured: %d", gPS5ControllerLogCaptured);
-            snprintf(navLine, sizeof(navLine), "Nav Test: %s", gPS5ControllerLogNavTestEnabled ? "ON" : "OFF");
+            snprintf(stepText, sizeof(stepText), _l(_STR_PS5_STEP_FORMAT), gPS5ControllerLogStep + 1, steps[gPS5ControllerLogStep] ? steps[gPS5ControllerLogStep] : _l(_STR_PS5_DONE));
+            snprintf(capturedText, sizeof(capturedText), _l(_STR_PS5_CAPTURED_FORMAT), gPS5ControllerLogCaptured);
+            snprintf(navLine, sizeof(navLine), _l(_STR_PS5_NAV_TEST_FORMAT), gPS5ControllerLogNavTestEnabled ? _l(_STR_PS5_ON) : _l(_STR_PS5_OFF));
 
             fntRenderString(gPS5SemiBoldFont, panelX + 24, panelY + 26, ALIGN_LEFT, 0, 0, stepText, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
             fntRenderString(gPS5RegFont, panelX + panelW - 24, panelY + 26, ALIGN_RIGHT, 0, 0, capturedText, GS_SETREG_RGBA(0xA8, 0xA8, 0xA8, 0x70));
@@ -3477,7 +3662,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             fntRenderString(gPS5SmallFont, panelX + 24, panelY + 146, ALIGN_LEFT, 0, 0, rawLine, GS_SETREG_RGBA(0x90, 0xFF, 0xA8, 0x78));
             fntRenderString(gPS5SmallFont, panelX + 24, panelY + 170, ALIGN_LEFT, 0, 0, ds2Line, GS_SETREG_RGBA(0xFF, 0xD0, 0x90, 0x78));
             fntRenderString(gPS5SmallFont, panelX + 24, panelY + 194, ALIGN_LEFT, 0, 0, latestLine, GS_SETREG_RGBA(0x88, 0x88, 0x88, 0x68));
-            fntRenderString(gPS5RegFont, panelX + 24, panelY + 218, ALIGN_LEFT, 0, 0, "Leave the controller idle here and report Raw + DS2 if movement appears.", GS_SETREG_RGBA(0xC8, 0xC8, 0xC8, 0x78));
+            fntRenderString(gPS5RegFont, panelX + 24, panelY + 218, ALIGN_LEFT, 0, 0, _l(_STR_PS5_CONTROLLER_IDLE_HELP), GS_SETREG_RGBA(0xC8, 0xC8, 0xC8, 0x78));
             fntRenderString(gPS5SmallFont, panelX + 24, panelY + 232, ALIGN_LEFT, 0, 0, gPS5ControllerLogStatus, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x78));
 
             if (gPS5ControllerLogLines[gPS5ControllerLogStep][0]) {
@@ -3488,10 +3673,10 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                 fntRenderString(gPS5SmallFont, panelX + 24, panelY + 268, ALIGN_LEFT, 0, 0, savedLine, GS_SETREG_RGBA(0x78, 0x78, 0x78, 0x60));
             }
 
-            drawPS5IconAndText(CROSS_ICON, "Capture", gPS5SemiBoldFont, 50, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
-            drawPS5IconAndText(SQUARE_ICON, "Save", gPS5SemiBoldFont, 170, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
-            drawPS5IconAndText(TRIANGLE_ICON, "Nav Test", gPS5SemiBoldFont, 270, footerY, gPS5ControllerLogNavTestEnabled ? GS_SETREG_RGBA(0x90, 0xFF, 0xA8, 0x80) : GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
-            drawPS5RightIconAndText(CIRCLE_ICON, "Close", gPS5SemiBoldFont, screenWidth - 50, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            drawPS5IconAndText(CROSS_ICON, _l(_STR_PS5_CAPTURE), gPS5SemiBoldFont, 50, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            drawPS5IconAndText(SQUARE_ICON, _l(_STR_PS5_SAVE), gPS5SemiBoldFont, 170, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            drawPS5IconAndText(TRIANGLE_ICON, _l(_STR_PS5_NAV_TEST), gPS5SemiBoldFont, 270, footerY, gPS5ControllerLogNavTestEnabled ? GS_SETREG_RGBA(0x90, 0xFF, 0xA8, 0x80) : GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            drawPS5RightIconAndText(CIRCLE_ICON, _l(_STR_PS5_CLOSE), gPS5SemiBoldFont, screenWidth - 50, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
             return;
         }
 
@@ -3518,7 +3703,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             rmDrawRect(0, headerBottom, screenWidth, 1, GS_SETREG_RGBA(0x38, 0x38, 0x38, 0x40));
             rmDrawRect(0, footerTop, screenWidth, 1, GS_SETREG_RGBA(0x38, 0x38, 0x38, 0x40));
 
-            fntRenderString(gPS5SemiBoldFont, rowX, 20, ALIGN_LEFT, 0, 0, "SMB Settings", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            fntRenderString(gPS5SemiBoldFont, rowX, 20, ALIGN_LEFT, 0, 0, _l(_STR_PS5_SMB_SETTINGS), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
             for (i = 0; i < PS5_SMB_SETTINGS_COUNT; i++) {
                 char value[96];
@@ -3531,47 +3716,47 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 
                 switch (i) {
                     case 0:
-                        label = "SMB games";
-                        snprintf(value, sizeof(value), "< %s >", gPS5TempEthEnabled ? "On" : "Off");
+                        label = _l(_STR_PS5_SMB_GAMES);
+                        snprintf(value, sizeof(value), "< %s >", gPS5TempEthEnabled ? _l(_STR_PS5_ON) : _l(_STR_PS5_OFF));
                         break;
                     case 1:
-                        label = "Server IP";
-                        snprintf(value, sizeof(value), "%s", gPS5TempSmbIp[0] ? gPS5TempSmbIp : "Not set");
+                        label = _l(_STR_IP_ADDRESS);
+                        snprintf(value, sizeof(value), "%s", gPS5TempSmbIp[0] ? gPS5TempSmbIp : _l(_STR_NOT_SET));
                         break;
                     case 2:
-                        label = "Share name";
-                        snprintf(value, sizeof(value), "%s", gPS5TempSmbShare[0] ? gPS5TempSmbShare : "Not set");
+                        label = _l(_STR_SHARE);
+                        snprintf(value, sizeof(value), "%s", gPS5TempSmbShare[0] ? gPS5TempSmbShare : _l(_STR_NOT_SET));
                         break;
                     case 3:
-                        label = "Username";
-                        snprintf(value, sizeof(value), "%s", gPS5TempSmbUser[0] ? gPS5TempSmbUser : "Guest");
+                        label = _l(_STR_USER);
+                        snprintf(value, sizeof(value), "%s", gPS5TempSmbUser[0] ? gPS5TempSmbUser : _l(_STR_PS5_GUEST));
                         break;
                     case 4:
-                        label = "Password";
-                        snprintf(value, sizeof(value), "%s", gPS5TempSmbPassword[0] ? "********" : "None");
+                        label = _l(_STR_PASSWORD);
+                        snprintf(value, sizeof(value), "%s", gPS5TempSmbPassword[0] ? "********" : _l(_STR_PS5_NONE));
                         break;
                     case 5:
-                        label = "Address type";
-                        snprintf(value, sizeof(value), "< %s >", gPS5TempSmbAddressType ? "NetBIOS" : "IP");
+                        label = _l(_STR_ADDRESS_TYPE);
+                        snprintf(value, sizeof(value), "< %s >", gPS5TempSmbAddressType ? _l(_STR_ADDR_TYPE_NETBIOS) : _l(_STR_ADDR_TYPE_IP));
                         break;
                     case 6:
-                        label = "Server name";
-                        snprintf(value, sizeof(value), "%s", gPS5TempSmbName[0] ? gPS5TempSmbName : "Not set");
+                        label = _l(_STR_PS5_SERVER_NAME);
+                        snprintf(value, sizeof(value), "%s", gPS5TempSmbName[0] ? gPS5TempSmbName : _l(_STR_NOT_SET));
                         break;
                     case 7:
-                        label = "PS2 DHCP";
-                        snprintf(value, sizeof(value), "< %s >", gPS5TempSmbDhcp ? "On" : "Off");
+                        label = _l(_STR_PS5_PS2_DHCP);
+                        snprintf(value, sizeof(value), "< %s >", gPS5TempSmbDhcp ? _l(_STR_PS5_ON) : _l(_STR_PS5_OFF));
                         break;
                     case 8:
-                        label = "Port";
+                        label = _l(_STR_PORT);
                         snprintf(value, sizeof(value), "%d", gPS5TempSmbPort);
                         break;
                     case 9:
-                        label = "Prefix";
-                        snprintf(value, sizeof(value), "%s", gPS5TempSmbPrefix[0] ? gPS5TempSmbPrefix : "None");
+                        label = _l(_STR_PS5_PREFIX);
+                        snprintf(value, sizeof(value), "%s", gPS5TempSmbPrefix[0] ? gPS5TempSmbPrefix : _l(_STR_PS5_NONE));
                         break;
                     case 10:
-                        label = "SMB cache";
+                        label = _l(_STR_PS5_SMB_CACHE);
                         snprintf(value, sizeof(value), "%d", gPS5TempSmbCache);
                         break;
                 }
@@ -3587,11 +3772,11 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 
             int isToggle = (gPS5SmbSettingsSel == 0 || gPS5SmbSettingsSel == 5 || gPS5SmbSettingsSel == 7);
             u64 modifyColor = isToggle ? GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x20) : GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80);
-            drawPS5IconAndText(CROSS_ICON, "Modify", gPS5SemiBoldFont, 50, footerY, modifyColor);
+            drawPS5IconAndText(CROSS_ICON, _l(_STR_MODIFY), gPS5SemiBoldFont, 50, footerY, modifyColor);
 
-            int nextRightX = drawPS5RightIconAndText(CIRCLE_ICON, "Back", gPS5SemiBoldFont, screenWidth - 50, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
-            int saveLeftX = drawPS5RightIconAndText(SQUARE_ICON, "Save", gPS5SemiBoldFont, nextRightX - 24, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
-            drawPS5RightIconAndText(TRIANGLE_ICON, "Check Connection", gPS5SemiBoldFont, saveLeftX - 24, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            int nextRightX = drawPS5RightIconAndText(CIRCLE_ICON, _l(_STR_BACK), gPS5SemiBoldFont, screenWidth - 50, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            int saveLeftX = drawPS5RightIconAndText(SQUARE_ICON, _l(_STR_PS5_SAVE), gPS5SemiBoldFont, nextRightX - 24, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            drawPS5RightIconAndText(TRIANGLE_ICON, _l(_STR_PS5_CHECK_CONNECTION), gPS5SemiBoldFont, saveLeftX - 24, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
             if (gPS5SaveNotifyFrame && guiFrameId >= (int)gPS5SaveNotifyFrame && guiFrameId - (int)gPS5SaveNotifyFrame < 120) {
                 int toastW = 188;
@@ -3600,7 +3785,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                 int toastY = 386;
                 rmDrawRoundedRect(toastX - 1, toastY - 1, toastW + 2, toastH + 2, 8, GS_SETREG_RGBA(0x30, 0x30, 0x30, 0x80));
                 rmDrawRoundedRect(toastX, toastY, toastW, toastH, 7, GS_SETREG_RGBA(0x08, 0x08, 0x08, 0xFA));
-                fntRenderString(gPS5SemiBoldFont, toastX + toastW / 2, toastY + toastH / 2, ALIGN_CENTER | ALIGN_VCENTER, 0, 0, "Save Successful", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+                fntRenderString(gPS5SemiBoldFont, toastX + toastW / 2, toastY + toastH / 2, ALIGN_CENTER | ALIGN_VCENTER, 0, 0, _l(_STR_PS5_SAVE_SUCCESS), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
             } else if (gPS5SaveNotifyFrame && guiFrameId - (int)gPS5SaveNotifyFrame >= 120) {
                 gPS5SaveNotifyFrame = 0;
             }
@@ -3623,8 +3808,8 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         rowY -= settingsScrollOffset;
 
         // 1. Draw Resolution label and bracketed value
-        const char *resText = "Standard";
-        if (gPS5TempVMode == 3) resText = "Progressive 480p";
+        const char *resText = _l(_STR_PS5_STANDARD);
+        if (gPS5TempVMode == 3) resText = _l(_STR_PS5_PROGRESSIVE_480P);
         else if (gPS5TempVMode == 10) resText = "720p";
         else if (gPS5TempVMode == 11) resText = "1080i";
 
@@ -3633,46 +3818,46 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 
         int rightX = screenWidth - 64;
 
-        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop, ALIGN_LEFT, "Resolution", gPS5SubSel == 0);
+        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop, ALIGN_LEFT, _l(_STR_PS5_RESOLUTION), gPS5SubSel == 0);
         drawPS5SettingsText(gPS5RegFont, rightX, rowY + listTop, ALIGN_RIGHT, valStr, gPS5SubSel == 0);
 
         char selectButtonStr[64];
-        snprintf(selectButtonStr, sizeof(selectButtonStr), "< %s >", gPS5TempSelectButton == KEY_CROSS ? "Cross" : "Circle");
-        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + rowStep, ALIGN_LEFT, "Select button", gPS5SubSel == 1);
+        snprintf(selectButtonStr, sizeof(selectButtonStr), "< %s >", gPS5TempSelectButton == KEY_CROSS ? _l(_STR_CROSS) : _l(_STR_CIRCLE));
+        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + rowStep, ALIGN_LEFT, _l(_STR_PS5_SELECT_BUTTON), gPS5SubSel == 1);
         drawPS5SettingsText(gPS5RegFont, rightX, rowY + listTop + rowStep, ALIGN_RIGHT, selectButtonStr, gPS5SubSel == 1);
 
         // 2. Draw UI Sound label and bracketed value
         char uiSoundStr[64];
-        snprintf(uiSoundStr, sizeof(uiSoundStr), "< %s >", gPS5TempUISound ? "On" : "Off");
+        snprintf(uiSoundStr, sizeof(uiSoundStr), "< %s >", gPS5TempUISound ? _l(_STR_PS5_ON) : _l(_STR_PS5_OFF));
 
-        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 2), ALIGN_LEFT, "UI Sound", gPS5SubSel == 2);
+        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 2), ALIGN_LEFT, _l(_STR_PS5_UI_SOUND), gPS5SubSel == 2);
         drawPS5SettingsText(gPS5RegFont, rightX, rowY + listTop + (rowStep * 2), ALIGN_RIGHT, uiSoundStr, gPS5SubSel == 2);
 
         char showCoverStr[64];
-        snprintf(showCoverStr, sizeof(showCoverStr), "< %s >", gPS5TempShowCoverImages ? "On" : "Off");
-        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 3), ALIGN_LEFT, "Show cover images", gPS5SubSel == 3);
+        snprintf(showCoverStr, sizeof(showCoverStr), "< %s >", gPS5TempShowCoverImages ? _l(_STR_PS5_ON) : _l(_STR_PS5_OFF));
+        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 3), ALIGN_LEFT, _l(_STR_PS5_SHOW_COVERS), gPS5SubSel == 3);
         drawPS5SettingsText(gPS5RegFont, rightX, rowY + listTop + (rowStep * 3), ALIGN_RIGHT, showCoverStr, gPS5SubSel == 3);
 
         char showLogoStr[64];
-        snprintf(showLogoStr, sizeof(showLogoStr), "< %s >", gPS5TempShowGamesLogo ? "On" : "Off");
-        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 4), ALIGN_LEFT, "Show games logo", gPS5SubSel == 4);
+        snprintf(showLogoStr, sizeof(showLogoStr), "< %s >", gPS5TempShowGamesLogo ? _l(_STR_PS5_ON) : _l(_STR_PS5_OFF));
+        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 4), ALIGN_LEFT, _l(_STR_PS5_SHOW_LOGOS), gPS5SubSel == 4);
         drawPS5SettingsText(gPS5RegFont, rightX, rowY + listTop + (rowStep * 4), ALIGN_RIGHT, showLogoStr, gPS5SubSel == 4);
 
         char sortStr[96];
-        snprintf(sortStr, sizeof(sortStr), "< %s >", gPS5TempSortMode ? "Available games" : "Each letter");
-        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 5), ALIGN_LEFT, "Sorting games", gPS5SubSel == 5);
+        snprintf(sortStr, sizeof(sortStr), "< %s >", gPS5TempSortMode ? _l(_STR_PS5_AVAILABLE_GAMES) : _l(_STR_PS5_EACH_LETTER));
+        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 5), ALIGN_LEFT, _l(_STR_PS5_SORTING_GAMES), gPS5SubSel == 5);
         drawPS5SettingsText(gPS5RegFont, rightX, rowY + listTop + (rowStep * 5), ALIGN_RIGHT, sortStr, gPS5SubSel == 5);
 
         char controllerStr[96];
-        const char *controllerText = "PS2 DualShock 2";
+        const char *controllerText = _l(_STR_PS5_PS2_DUALSHOCK);
         if (gPS5TempControllerType == 1)
-            controllerText = "PS3/PS4 USB";
+            controllerText = _l(_STR_PS5_PS3_PS4_USB);
         else if (gPS5TempControllerType == 2)
-            controllerText = "PS3/PS4 Bluetooth";
+            controllerText = _l(_STR_PS5_PS3_PS4_BT);
         else if (gPS5TempControllerType == 3)
-            controllerText = "Xbox USB";
+            controllerText = _l(_STR_PS5_XBOX_USB);
         snprintf(controllerStr, sizeof(controllerStr), "< %s >", controllerText);
-        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 6), ALIGN_LEFT, "Controller", gPS5SubSel == 6);
+        drawPS5SettingsText(gPS5RegFont, rowX, rowY + listTop + (rowStep * 6), ALIGN_LEFT, _l(_STR_PS5_CONTROLLER), gPS5SubSel == 6);
         drawPS5SettingsText(gPS5RegFont, rightX, rowY + listTop + (rowStep * 6), ALIGN_RIGHT, controllerStr, gPS5SubSel == 6);
 
         // 4. Draw quick action cards.
@@ -3690,12 +3875,12 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         u64 focusedButtonColor = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x80);
         u64 buttonTextColor = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80);
 
-        snprintf(coverSummary, sizeof(coverSummary), "Missing covers? Download now.");
-        snprintf(smbSummary, sizeof(smbSummary), "Connect network shared games.");
+        snprintf(coverSummary, sizeof(coverSummary), _l(_STR_PS5_MISSING_COVERS));
+        snprintf(smbSummary, sizeof(smbSummary), _l(_STR_PS5_CONNECT_NETWORK));
         if (gPS5CoverDownloadStatus == PS5_COVER_DOWNLOAD_WIP)
-            snprintf(coverButton, sizeof(coverButton), "Downloading");
+            snprintf(coverButton, sizeof(coverButton), _l(_STR_PS5_DOWNLOADING));
         else
-            snprintf(coverButton, sizeof(coverButton), "Download");
+            snprintf(coverButton, sizeof(coverButton), _l(_STR_PS5_DOWNLOAD));
 
         int cardX = rowX - 16;
         int smbCardX = cardX + cardW + cardGap;
@@ -3703,7 +3888,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         int cardRadius = 7;
         
         rmDrawRoundedRect(cardX, cardY, cardW, cardH, cardRadius, coverFocused ? focusedCardColor : idleCardColor);
-        fntRenderString(gPS5SemiBoldFont, cardX + 18, cardY + 14, ALIGN_LEFT, 0, 0, "Game Covers", coverFocused ? focusedTextColor : idleHeadingColor);
+        fntRenderString(gPS5SemiBoldFont, cardX + 18, cardY + 14, ALIGN_LEFT, 0, 0, _l(_STR_PS5_GAME_COVERS), coverFocused ? focusedTextColor : idleHeadingColor);
         fntRenderString(gPS5RegFont, cardX + 18, cardY + 34, ALIGN_LEFT, 0.72f, 0.72f, coverSummary, coverFocused ? focusedTextColor : idleSubColor);
         {
             int btnW = (gPS5CoverDownloadStatus == PS5_COVER_DOWNLOAD_WIP) ? 104 : 82;
@@ -3715,10 +3900,10 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         }
 
         rmDrawRoundedRect(smbCardX, cardY, cardW, cardH, cardRadius, smbFocused ? focusedCardColor : idleCardColor);
-        fntRenderString(gPS5SemiBoldFont, smbCardX + 18, cardY + 14, ALIGN_LEFT, 0, 0, "SMB Settings", smbFocused ? focusedTextColor : idleHeadingColor);
+        fntRenderString(gPS5SemiBoldFont, smbCardX + 18, cardY + 14, ALIGN_LEFT, 0, 0, _l(_STR_PS5_SMB_SETTINGS), smbFocused ? focusedTextColor : idleHeadingColor);
         fntRenderString(gPS5RegFont, smbCardX + 18, cardY + 34, ALIGN_LEFT, 0.72f, 0.72f, smbSummary, smbFocused ? focusedTextColor : idleSubColor);
         {
-            const char *smbState = gPS5TempEthEnabled ? "On" : "Off";
+            const char *smbState = gPS5TempEthEnabled ? _l(_STR_PS5_ON) : _l(_STR_PS5_OFF);
             int smbBtnW = 82;
             int smbBtnH = 28;
             int smbBtnX = smbCardX + 18;
@@ -3736,9 +3921,9 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             rmDrawRect(0, settingsFooterTop, screenWidth, 1, GS_SETREG_RGBA(0x38, 0x38, 0x38, 0x40));
         }
 
-        fntRenderString(gPS5RegFont, gamesX, 20, ALIGN_LEFT, 0, 0, "Games", GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
-        fntRenderString(gPS5RegFont, appsX, 20, ALIGN_LEFT, 0, 0, "Apps", GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
-        fntRenderString(gPS5SemiBoldFont, settingsX, 20, ALIGN_LEFT, 0, 0, "Settings", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+        fntRenderString(gPS5RegFont, gamesX, 20, ALIGN_LEFT, 0, 0, _l(_STR_PS5_GAMES), GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
+        fntRenderString(gPS5RegFont, appsX, 20, ALIGN_LEFT, 0, 0, _l(_STR_APPS), GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
+        fntRenderString(gPS5SemiBoldFont, settingsX, 20, ALIGN_LEFT, 0, 0, _l(_STR_SETTINGS), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
         fntRenderString(gPS5SemiBoldFont, l1X, 27, ALIGN_LEFT, 0.70f, 0.70f, "L1", GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x50));
         fntRenderString(gPS5SemiBoldFont, settingsR1X, 27, ALIGN_LEFT, 0.70f, 0.70f, "R1", GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x50));
 
@@ -3767,11 +3952,11 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
         fntRenderString(gPS5SemiBoldFont, textStartX, footerY, ALIGN_LEFT | ALIGN_VCENTER, 0, 0, "irfanmatheena", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
         // 5. Draw footer action helpers as measured groups, so icons and text cannot overlap.
-        int saveGroupX = drawPS5RightIconAndText(SQUARE_ICON, "Save", gPS5SemiBoldFont, screenWidth - 50, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+        int saveGroupX = drawPS5RightIconAndText(SQUARE_ICON, _l(_STR_PS5_SAVE), gPS5SemiBoldFont, screenWidth - 50, footerY, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
         if (gPS5SubSel == 0) { // Resolution focused
             u64 applyColor = (gVMode != gPS5TempVMode) ? GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80) : GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x50);
-            drawPS5RightIconAndText(CROSS_ICON, "Apply", gPS5SemiBoldFont, saveGroupX - 24, footerY, applyColor);
+            drawPS5RightIconAndText(CROSS_ICON, _l(_STR_PS5_APPLY), gPS5SemiBoldFont, saveGroupX - 24, footerY, applyColor);
         }
 
         if (gPS5SaveNotifyFrame && guiFrameId >= (int)gPS5SaveNotifyFrame && guiFrameId - (int)gPS5SaveNotifyFrame < 120) {
@@ -3781,7 +3966,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             int toastY = 386;
             rmDrawRoundedRect(toastX - 1, toastY - 1, toastW + 2, toastH + 2, 8, GS_SETREG_RGBA(0x30, 0x30, 0x30, 0x80));
             rmDrawRoundedRect(toastX, toastY, toastW, toastH, 7, GS_SETREG_RGBA(0x08, 0x08, 0x08, 0xFA));
-            fntRenderString(gPS5SemiBoldFont, toastX + toastW / 2, toastY + toastH / 2, ALIGN_CENTER | ALIGN_VCENTER, 0, 0, "Save Successful", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+            fntRenderString(gPS5SemiBoldFont, toastX + toastW / 2, toastY + toastH / 2, ALIGN_CENTER | ALIGN_VCENTER, 0, 0, _l(_STR_PS5_SAVE_SUCCESS), GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
         } else if (gPS5SaveNotifyFrame && guiFrameId - (int)gPS5SaveNotifyFrame >= 120) {
             gPS5SaveNotifyFrame = 0;
         }
@@ -3813,7 +3998,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             rmDrawRoundedRect(dlgX, dlgY, dlgW, dlgH, 7, GS_SETREG_RGBA(0x08, 0x08, 0x08, 0xFA));
 
             // 3. Header title based on download status
-            const char *headerTitleText = "Download Covers";
+            const char *headerTitleText = _l(_STR_PS5_DOWNLOAD_COVERS);
             fntRenderString(gPS5TitleFont, dlgX + 24, dlgY + 24, ALIGN_LEFT, 0, 0, headerTitleText, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
             if (gPS5CoverDownloadStatus == PS5_COVER_DOWNLOAD_PROMPT) {
@@ -3826,11 +4011,11 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                 u64 idleColor = GS_SETREG_RGBA(0x88, 0x88, 0x88, 0x68);
 
                 drawPS5FocusPointer(pointerX, missingFocused ? firstY + rowStep : firstY);
-                fntRenderString(!missingFocused ? gPS5SemiBoldFont : gPS5RegFont, listX, firstY, ALIGN_LEFT | ALIGN_VCENTER, 0, 0, "Full games", !missingFocused ? focusedColor : idleColor);
-                fntRenderString(missingFocused ? gPS5SemiBoldFont : gPS5RegFont, listX, firstY + rowStep, ALIGN_LEFT | ALIGN_VCENTER, 0, 0, "Missing games", missingFocused ? focusedColor : idleColor);
+                fntRenderString(!missingFocused ? gPS5SemiBoldFont : gPS5RegFont, listX, firstY, ALIGN_LEFT | ALIGN_VCENTER, 0, 0, _l(_STR_PS5_FULL_GAMES), !missingFocused ? focusedColor : idleColor);
+                fntRenderString(missingFocused ? gPS5SemiBoldFont : gPS5RegFont, listX, firstY + rowStep, ALIGN_LEFT | ALIGN_VCENTER, 0, 0, _l(_STR_PS5_MISSING_GAMES), missingFocused ? focusedColor : idleColor);
 
-                drawPS5RightIconAndText(CIRCLE_ICON, "Cancel", gPS5SemiBoldFont, dlgX + dlgW - 24, dlgY + dlgH - 32, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x78));
-                drawPS5RightIconAndText(CROSS_ICON, "Start", gPS5SemiBoldFont, dlgX + dlgW - 132, dlgY + dlgH - 32, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x78));
+                drawPS5RightIconAndText(CIRCLE_ICON, _l(_STR_CANCEL), gPS5SemiBoldFont, dlgX + dlgW - 24, dlgY + dlgH - 32, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x78));
+                drawPS5RightIconAndText(CROSS_ICON, _l(_STR_START), gPS5SemiBoldFont, dlgX + dlgW - 132, dlgY + dlgH - 32, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x78));
                 return;
             }
 
@@ -3881,7 +4066,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             // Percentage / current count label
             char progressText[64];
             if (gPS5CoverDownloadStatus == PS5_COVER_DOWNLOAD_WIP) {
-                snprintf(progressText, sizeof(progressText), "%d/%d Games  %d%%", gPS5CoverDownloadCurrent, gPS5CoverDownloadTotal, gPS5CoverDownloadPercent);
+                snprintf(progressText, sizeof(progressText), _l(_STR_PS5_GAMES_PROGRESS_FORMAT), gPS5CoverDownloadCurrent, gPS5CoverDownloadTotal, gPS5CoverDownloadPercent);
             } else {
                 snprintf(progressText, sizeof(progressText), "%d%%", gPS5CoverDownloadPercent);
             }
@@ -3892,9 +4077,9 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             int btnRight = dlgX + dlgW - 24;
             u64 btnColor = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x68);
             if (gPS5CoverDownloadStatus == PS5_COVER_DOWNLOAD_WIP) {
-                drawPS5RightIconAndText(CIRCLE_ICON, "Cancel", gPS5SemiBoldFont, btnRight, btnY, btnColor);
+                drawPS5RightIconAndText(CIRCLE_ICON, _l(_STR_CANCEL), gPS5SemiBoldFont, btnRight, btnY, btnColor);
             } else {
-                drawPS5RightIconAndText(CIRCLE_ICON, "Close", gPS5SemiBoldFont, btnRight, btnY, btnColor);
+                drawPS5RightIconAndText(CIRCLE_ICON, _l(_STR_PS5_CLOSE), gPS5SemiBoldFont, btnRight, btnY, btnColor);
             }
         }
 
