@@ -4088,6 +4088,8 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
     }
 }
 
+}
+
 static void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
 {
     if (gPS5Mode) {
