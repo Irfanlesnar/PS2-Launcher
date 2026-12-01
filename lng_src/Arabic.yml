@@ -393,3 +393,6 @@ translations:
   PS5_DEVICE_HDD_GPT: 'قرص HDD داخلي GPT/MBR'
   PS5_DEVICE_ILINK: 'iLink'
   PS5_DEVICE_BDM: 'BDM'
+  PS5_ON: 'مفعّل'
+  PS5_OFF: 'معطّل'
+  PS5_IDLE: 'استعداد'
