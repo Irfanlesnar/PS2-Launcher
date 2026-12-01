@@ -696,170 +696,170 @@ gui_strings:
   string: Only one HDD allowed, enabling locks APA or GPT.
 
 - label: PS5_GAMES
-  string: Games
+  string: "Games"
 - label: PS5_NO_GAMES
-  string: NO GAMES FOUND
+  string: "NO GAMES FOUND"
 - label: PS5_NO_APPS
-  string: NO APPS FOUND
+  string: "NO APPS FOUND"
 - label: PS5_PLAY
-  string: Play
+  string: "Play"
 - label: PS5_OPEN
-  string: Open
+  string: "Open"
 - label: PS5_CONTROLLER_LOG
-  string: Controller Log
+  string: "Controller Log"
 - label: PS5_STEP_FORMAT
-  string: Step %d: %s
+  string: "Step %d: %s"
 - label: PS5_DONE
-  string: DONE
+  string: "DONE"
 - label: PS5_CAPTURED_FORMAT
-  string: Captured: %d
+  string: "Captured: %d"
 - label: PS5_NAV_TEST_FORMAT
-  string: Nav Test: %s
+  string: "Nav Test: %s"
 - label: PS5_CONTROLLER_IDLE_HELP
-  string: Leave the controller idle here and report Raw + DS2 if movement appears.
+  string: "Leave the controller idle here and report Raw + DS2 if movement appears."
 - label: PS5_CAPTURE
-  string: Capture
+  string: "Capture"
 - label: PS5_NAV_TEST
-  string: Nav Test
+  string: "Nav Test"
 - label: PS5_CLOSE
-  string: Close
+  string: "Close"
 - label: PS5_SMB_SETTINGS
-  string: SMB Settings
+  string: "SMB Settings"
 - label: PS5_SMB_GAMES
-  string: SMB games
+  string: "SMB games"
 - label: PS5_GUEST
-  string: Guest
+  string: "Guest"
 - label: PS5_NONE
-  string: None
+  string: "None"
 - label: PS5_SERVER_NAME
-  string: Server name
+  string: "Server name"
 - label: PS5_PS2_DHCP
-  string: PS2 DHCP
+  string: "PS2 DHCP"
 - label: PS5_PREFIX
-  string: Prefix
+  string: "Prefix"
 - label: PS5_SMB_CACHE
-  string: SMB cache
+  string: "SMB cache"
 - label: PS5_CHECK_CONNECTION
-  string: Check Connection
+  string: "Check Connection"
 - label: PS5_SAVE
-  string: Save
+  string: "Save"
 - label: PS5_SAVE_SUCCESS
-  string: Save Successful
+  string: "Save Successful"
 - label: PS5_STANDARD
-  string: Standard
+  string: "Standard"
 - label: PS5_PROGRESSIVE_480P
-  string: Progressive 480p
+  string: "Progressive 480p"
 - label: PS5_RESOLUTION
-  string: Resolution
+  string: "Resolution"
 - label: PS5_SELECT_BUTTON
-  string: Select button
+  string: "Select button"
 - label: PS5_UI_SOUND
-  string: UI Sound
+  string: "UI Sound"
 - label: PS5_SHOW_COVERS
-  string: Show cover images
+  string: "Show cover images"
 - label: PS5_SHOW_LOGOS
-  string: Show games logo
+  string: "Show games logo"
 - label: PS5_AVAILABLE_GAMES
-  string: Available games
+  string: "Available games"
 - label: PS5_EACH_LETTER
-  string: Each letter
+  string: "Each letter"
 - label: PS5_SORTING_GAMES
-  string: Sorting games
+  string: "Sorting games"
 - label: PS5_CONTROLLER
-  string: Controller
+  string: "Controller"
 - label: PS5_PS2_DUALSHOCK
-  string: PS2 DualShock 2
+  string: "PS2 DualShock 2"
 - label: PS5_PS3_PS4_USB
-  string: PS3/PS4 USB
+  string: "PS3/PS4 USB"
 - label: PS5_PS3_PS4_BT
-  string: PS3/PS4 Bluetooth
+  string: "PS3/PS4 Bluetooth"
 - label: PS5_XBOX_USB
-  string: Xbox USB
+  string: "Xbox USB"
 - label: PS5_MISSING_COVERS
-  string: Missing covers? Download now.
+  string: "Missing covers? Download now."
 - label: PS5_CONNECT_NETWORK
-  string: Connect network shared games.
+  string: "Connect network shared games."
 - label: PS5_DOWNLOADING
-  string: Downloading
+  string: "Downloading"
 - label: PS5_DOWNLOAD
-  string: Download
+  string: "Download"
 - label: PS5_GAME_COVERS
-  string: Game Covers
+  string: "Game Covers"
 - label: PS5_APPLY
-  string: Apply
+  string: "Apply"
 - label: PS5_DOWNLOAD_COVERS
-  string: Download Covers
+  string: "Download Covers"
 - label: PS5_FULL_GAMES
-  string: Full games
+  string: "Full games"
 - label: PS5_MISSING_GAMES
-  string: Missing games
+  string: "Missing games"
 - label: PS5_GAMES_PROGRESS_FORMAT
-  string: %d/%d Games  %d%%
+  string: "%d/%d Games  %d%%"
 - label: PS5_SMB_GAMES_TITLE
-  string: SMB Games
+  string: "SMB Games"
 - label: PS5_CHECK_SMB_CONNECTION
-  string: Check SMB Connection
+  string: "Check SMB Connection"
 - label: PS5_YES
-  string: Yes
+  string: "Yes"
 - label: PS5_NO
-  string: No
+  string: "No"
 - label: PS5_DEVICE_INTERNAL_HDD
-  string: Internal HDD APA
+  string: "Internal HDD APA"
 - label: PS5_DEVICE_SMB
-  string: SMB
+  string: "SMB"
 - label: PS5_DEVICE_USB
-  string: USB
+  string: "USB"
 - label: PS5_DEVICE_MX4SIO
-  string: MX4SIO
+  string: "MX4SIO"
 - label: PS5_DEVICE_HDD_GPT
-  string: Internal HDD GPT/MBR
+  string: "Internal HDD GPT/MBR"
 - label: PS5_DEVICE_ILINK
-  string: iLink
+  string: "iLink"
 - label: PS5_DEVICE_BDM
-  string: BDM
+  string: "BDM"
 
 - label: PS5_ON
-  string: On
+  string: "On"
 
 - label: PS5_OFF
-  string: Off
+  string: "Off"
 
 - label: PS5_IDLE
-  string: IDLE
+  string: "IDLE"
 
 - label: PS5_DPAD_UP
-  string: DPAD_UP
+  string: "DPAD_UP"
 - label: PS5_DPAD_DOWN
-  string: DPAD_DOWN
+  string: "DPAD_DOWN"
 - label: PS5_DPAD_LEFT
-  string: DPAD_LEFT
+  string: "DPAD_LEFT"
 - label: PS5_DPAD_RIGHT
-  string: DPAD_RIGHT
+  string: "DPAD_RIGHT"
 - label: PS5_A_CROSS
-  string: A_OR_CROSS
+  string: "A_OR_CROSS"
 - label: PS5_B_CIRCLE
-  string: B_OR_CIRCLE
+  string: "B_OR_CIRCLE"
 - label: PS5_X_SQUARE
-  string: X_OR_SQUARE
+  string: "X_OR_SQUARE"
 - label: PS5_Y_TRIANGLE
-  string: Y_OR_TRIANGLE
+  string: "Y_OR_TRIANGLE"
 - label: PS5_LB_L1
-  string: LB_L1
+  string: "LB_L1"
 - label: PS5_RB_R1
-  string: RB_R1
+  string: "RB_R1"
 - label: PS5_LT_L2
-  string: LT_L2
+  string: "LT_L2"
 - label: PS5_RT_R2
-  string: RT_R2
+  string: "RT_R2"
 - label: PS5_VIEW_SELECT
-  string: VIEW_SELECT
+  string: "VIEW_SELECT"
 - label: PS5_MENU_START
-  string: MENU_START
+  string: "MENU_START"
 - label: PS5_CTRL_L3
-  string: L3
+  string: "L3"
 - label: PS5_CTRL_R3
-  string: R3
+  string: "R3"
 - label: PS5_LEFT_STICK_MOVE
-  string: LEFT_STICK_MOVE
+  string: "LEFT_STICK_MOVE"
 - label: PS5_RIGHT_STICK_MOVE
-  string: RIGHT_STICK_MOVE
+  string: "RIGHT_STICK_MOVE"
