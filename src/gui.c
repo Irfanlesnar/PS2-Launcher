@@ -1477,15 +1477,27 @@ static void guiRenderArabicDeveloperCredit(void)
     if (lngGetGuiValue() == 0 || strcmp(lngGetValue(), "Arabic") != 0)
         return;
 
-    const char *credit = "تعريب المطور العراقي TEa.G3";
-    int width = rmUnScaleX(fntCalcDimensions(gTheme->fonts[0], credit)) + 28;
+    /*
+     * Keep Arabic and Latin text in separate render calls. The PS2 font
+     * renderer shapes Arabic glyphs but does not fully resolve mixed
+     * right-to-left/left-to-right runs in a single string.
+     */
+    const char *creditArabic = "تعريب المطور العراقي";
+    const char *creditName = "TEa.G3";
+    int arabicWidth = rmUnScaleX(fntCalcDimensions(gTheme->fonts[0], creditArabic)) + 28;
+    int nameWidth = rmUnScaleX(fntCalcDimensions(gTheme->fonts[0], creditName)) + 28;
+    int width = (arabicWidth > nameWidth) ? arabicWidth : nameWidth;
+    int boxHeight = 42;
+
     if (width > screenWidth - 20)
         width = screenWidth - 20;
-    int x = (screenWidth - width) / 2;
-    int y = gTheme->usedHeight - 54;
 
-    rmDrawRect(x, y, width, 34, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0xA0));
-    fntRenderString(gTheme->fonts[0], screenWidth / 2, y + 7, ALIGN_CENTER, width - 16, 26, credit, gTheme->textColor);
+    int x = (screenWidth - width) / 2;
+    int y = gTheme->usedHeight - boxHeight - 12;
+
+    rmDrawRect(x, y, width, boxHeight, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0xA0));
+    fntRenderString(gTheme->fonts[0], screenWidth / 2, y + 1, ALIGN_CENTER, width - 16, 20, creditArabic, gTheme->textColor);
+    fntRenderString(gTheme->fonts[0], screenWidth / 2, y + 21, ALIGN_CENTER, width - 16, 18, creditName, gTheme->textColor);
 }
 
 static int endIntro = 0; // Break intro loop and start 'Last Played Auto Start' countdown
