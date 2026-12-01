@@ -3166,8 +3166,7 @@ static void init(void)
     }
 
 
-    // queue deffered init of sound effects, which will take place after the preceding initialization steps within the queue are complete.
-    ioPutRequest(IO_CUSTOM_SIMPLEACTION, &deferredAudioInit);
+    // Sound initialization is queued after the GUI/menu initialization request in main().
 }
 
 static void deferredInit(void)
@@ -3422,8 +3421,10 @@ int main(int argc, char *argv[])
     // until this point in the code is reached, only PREINIT_LOG macro should be used
     LOG_ENABLE();
 
-    // queue deffered init which shuts down the intro screen later
+    // Build and select the initial menu before the optional sound assets are loaded.
+    // This lets the new launcher leave the splash screen as soon as GUI initialization is complete.
     ioPutRequest(IO_CUSTOM_SIMPLEACTION, &deferredInit);
+    ioPutRequest(IO_CUSTOM_SIMPLEACTION, &deferredAudioInit);
 
     guiIntroLoop();
     guiMainLoop();
