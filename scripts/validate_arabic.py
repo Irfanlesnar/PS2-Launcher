@@ -22,7 +22,7 @@ OPL_SOURCE = ROOT / "src" / "opl.c"
 MAKEFILE = ROOT / "Makefile"
 LICENSE = ROOT / "misc" / "DEJAVU_FONT_LICENSE.txt"
 TEST_SOURCE = ROOT / "tests" / "test_arabic_shaper.c"
-PLACEHOLDER_RE = re.compile(r"%(?:[0-9]+\\$)?[-+#0 ]*[0-9]*(?:\\.[0-9]+)?[hlLzjt]*[diuoxXfFeEgGaAcspn]")
+PLACEHOLDER_RE = re.compile(r"%(?:[0-9]+\$)?[-+#0 ]*[0-9]*(?:\.[0-9]+)?[hlLzjt]*[diuoxXfFeEgGaAcspn]")
 
 
 def u16(data: bytes, offset: int) -> int:
@@ -39,7 +39,7 @@ def u32(data: bytes, offset: int) -> int:
 
 def ttf_cmap_codepoints(path: Path) -> set[int]:
     data = path.read_bytes()
-    if len(data) < 12 or data[:4] not in (b"\\x00\\x01\\x00\\x00", b"true"):
+    if len(data) < 12 or data[:4] not in (b"\x00\x01\x00\x00", b"true"):
         raise ValueError("Arabic font is not a valid TrueType file")
 
     num_tables = u16(data, 4)
@@ -139,7 +139,7 @@ def main() -> int:
     no_arabic = sorted(
         key for key, value in translations.items()
         if key != "LOCALE" and isinstance(value, str)
-        and not re.search(r"[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]", value)
+        and not re.search(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]", value)
     )
     placeholder_mismatches = sorted(
         key for key, source in base_strings.items()
@@ -159,7 +159,7 @@ def main() -> int:
     form_codepoints: set[int] = set()
     for table_name in ("gArabicForms", "gLamAlefForms"):
         match = re.search(
-            rf"static const [^;]+{table_name}\\[\\] = \\{{(.*?)\\n\\}};",
+            rf"static const [^;]+{table_name}\[\] = \{{(.*?)\n\}};",
             shaper_text, re.DOTALL
         )
         if not match:
@@ -180,12 +180,12 @@ def main() -> int:
         '#include "include/arabic_shaper.h"' in font_source
         and font_source.count("arabicShapeUtf8(") >= 2
     )
-    rtl_enabled = re.search(r"(?m)^RTL\\s*\\?=\\s*1\\s*$", make_source) is not None
+    rtl_enabled = re.search(r"(?m)^RTL\s*\?=\s*1\s*$", make_source) is not None
     shaper_built = "arabic_shaper.o" in make_source
     nuld_font_preserved = "ps5ApplyLocaleFonts();" in theme_source and "font_Arabic_raw" in theme_source
     nuld_draw_enabled = "int gPS5Mode = 1;" in opl_source and "drawPS5Launcher(menu, item, elem);" in theme_source
     arabic_alpha_enabled = "gPS5ArabicAlphabet" in theme_source and "ps5FirstUtf8Codepoint" in theme_source
-    localized_ids = set(re.findall(r"_l\\(_STR_([A-Z0-9_]+)\\)", theme_source))
+    localized_ids = set(re.findall(r"_l\(_STR_([A-Z0-9_]+)\)", theme_source))
     missing_ui_ids = sorted(localized_ids - set(base_strings))
     nuld_localized = all(
         marker in theme_source for marker in (
