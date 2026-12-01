@@ -3612,7 +3612,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                 _l(_STR_PS5_Y_TRIANGLE), _l(_STR_PS5_LB_L1), _l(_STR_PS5_RB_R1),
                 _l(_STR_PS5_LT_L2), _l(_STR_PS5_RT_R2), _l(_STR_PS5_VIEW_SELECT),
                 _l(_STR_PS5_MENU_START), _l(_STR_PS5_CTRL_L3), _l(_STR_PS5_CTRL_R3),
-                _l(_STR_PS5_LEFT_STICK_MOVE), _l(_STR_PS5_RIGHT_STICK_MOVE), NULL
+                _l(_STR_PS5_LEFT_STICK_MOVE), _l(_STR_PS5_RIGHT_STICK_MOVE), NULL};
             int panelX = 48;
             int panelY = 70;
             int panelW = screenWidth - 96;
