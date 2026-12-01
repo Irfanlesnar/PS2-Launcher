@@ -19,6 +19,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Test Arabic contextual shaping
+        run: |
+          gcc -std=c99 -Wall -Wextra -Werror -Iinclude src/arabic_shaper.c tests/test_arabic_shaper.c -o /tmp/test_arabic_shaper
+          /tmp/test_arabic_shaper
+
       - name: Build executable and Arabic language files
         shell: bash
         run: |
@@ -26,7 +31,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/src" \
             --workdir /src \
             ps2dev/ps2dev:latest \
-            sh -c 'apk add --no-cache build-base git bash python3 py3-yaml && git config --global --add safe.directory /src && python3 scripts/validate_arabic.py && python3 check_arabic_translation.py && make'
+            sh -c 'apk add --no-cache build-base git bash python3 py3-yaml && git config --global --add safe.directory /src && python3 scripts/validate_arabic.py && python3 check_arabic_translation.py && make RTL=1'
 
       - name: Verify embedded Arabic assets and build outputs
         run: |
@@ -35,6 +40,8 @@ jobs:
           test -s asm/lang_Arabic.c
           test -s asm/font_Arabic.c
           test -s INSTALL_ARABIC.txt
+          test -s tests/test_arabic_shaper.c
+          test -s misc/DEJAVU_FONT_LICENSE.txt
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -44,6 +51,7 @@ jobs:
           path: |
             PS2L.ELF
             INSTALL_ARABIC.txt
+            misc/DEJAVU_FONT_LICENSE.txt
 
   release:
     name: Publish final embedded Arabic release
@@ -62,24 +70,30 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.2-arabic-credit
+          tag_name: v1.2.3-arabic-nuld-shaping
           target_commitish: ${{ github.sha }}
-          name: OPL 1.2.2 - Arabic Credit Fix
+          name: OPL 1.2.3 - Arabic NULD UI and Arabic Shaping
           body: |
-            النسخة العربية من OPL بواجهة NULD UI المحدثة.
+            النسخة العربية من OPL بواجهة NULD UI وتعريب شامل لعناصرها مع دعم تشكيل الحروف العربية.
 
             - الترجمة العربية مضمّنة داخل PS2L.ELF.
             - الخط العربي مضمّن داخل PS2L.ELF.
             - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
             - لا حاجة إلى ملفات لغة أو خطوط خارجية.
             - تحسين شريط الألعاب وعرض الأغلفة العمودية في الواجهة.
-            - إصلاح ترتيب سطر اعتماد التعريب العربي واسم المطور في شاشة البداية.
+            - تشكيل الحروف العربية وربط أشكالها المنفصلة والابتدائية والوسطية والنهائية.
+            - تضمين خط DejaVu يدعم المحارف العربية وأشكال التشكيل والنصوص اللاتينية.
+            - تعريب عناوين وأزرار وإعدادات واجهة NULD الجديدة.
+            - عرض فهرس ألعاب عربي ومطابقة عناوين الألعاب العربية بالحروف.
+            - حماية الخط العربي من الاستبدال بخط Roboto.
+            - اختيار قائمة الألعاب قبل إنهاء شاشة البداية.
             - محرك OPL ومصادر USB/HDD/SMB وآلية تشغيل الألعاب دون تغيير.
 
             المعرب: المطور العراقي TEa.G3
           files: |
             release-files/PS2L.ELF
             release-files/INSTALL_ARABIC.txt
+            release-files/misc/DEJAVU_FONT_LICENSE.txt
           draft: false
           prerelease: false
           make_latest: true
