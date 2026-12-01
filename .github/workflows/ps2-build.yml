@@ -1,0 +1,85 @@
+name: PS2 Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build OPL with PS2SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build executable and Arabic language files
+        shell: bash
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/src" \
+            --workdir /src \
+            ps2dev/ps2dev:latest \
+            sh -c 'apk add --no-cache build-base git bash python3 py3-yaml && git config --global --add safe.directory /src && python3 scripts/validate_arabic.py && python3 check_arabic_translation.py && make'
+
+      - name: Verify embedded Arabic assets and build outputs
+        run: |
+          test -s PS2L.ELF
+          test -s lng/lang_Arabic.lng
+          test -s asm/lang_Arabic.c
+          test -s asm/font_Arabic.c
+          test -s INSTALL_ARABIC.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: opl-arabic-ps2-build
+          if-no-files-found: error
+          path: |
+            PS2L.ELF
+            INSTALL_ARABIC.txt
+
+  release:
+    name: Publish final embedded Arabic release
+    permissions:
+      contents: write
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-arabic-embedded]')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: opl-arabic-ps2-build
+          path: release-files
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.2.2-arabic-credit
+          target_commitish: ${{ github.sha }}
+          name: OPL 1.2.2 - Arabic Credit Fix
+          body: |
+            النسخة العربية من OPL بواجهة NULD UI المحدثة.
+
+            - الترجمة العربية مضمّنة داخل PS2L.ELF.
+            - الخط العربي مضمّن داخل PS2L.ELF.
+            - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
+            - لا حاجة إلى ملفات لغة أو خطوط خارجية.
+            - تحسين شريط الألعاب وعرض الأغلفة العمودية في الواجهة.
+            - إصلاح ترتيب سطر اعتماد التعريب العربي واسم المطور في شاشة البداية.
+            - محرك OPL ومصادر USB/HDD/SMB وآلية تشغيل الألعاب دون تغيير.
+
+            المعرب: المطور العراقي TEa.G3
+          files: |
+            release-files/PS2L.ELF
+            release-files/INSTALL_ARABIC.txt
+          draft: false
+          prerelease: false
+          make_latest: true

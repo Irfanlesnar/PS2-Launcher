@@ -1537,6 +1537,12 @@ static void _loadConfig()
     }
 
     applyAutomaticInternalHDDMode();
+
+    // First run (or no saved language preference): prefer Arabic when installed.
+    // Apply this only here, after the theme and GUI systems have been initialized.
+    if (langID == -1)
+        langID = lngFindGuiID("Arabic");
+
     applyConfig(themeID, langID, 0);
 
     lscret = result;
