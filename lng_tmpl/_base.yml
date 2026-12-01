@@ -826,3 +826,40 @@ gui_strings:
 
 - label: PS5_IDLE
   string: IDLE
+
+- label: PS5_DPAD_UP
+  string: DPAD_UP
+- label: PS5_DPAD_DOWN
+  string: DPAD_DOWN
+- label: PS5_DPAD_LEFT
+  string: DPAD_LEFT
+- label: PS5_DPAD_RIGHT
+  string: DPAD_RIGHT
+- label: PS5_A_CROSS
+  string: A_OR_CROSS
+- label: PS5_B_CIRCLE
+  string: B_OR_CIRCLE
+- label: PS5_X_SQUARE
+  string: X_OR_SQUARE
+- label: PS5_Y_TRIANGLE
+  string: Y_OR_TRIANGLE
+- label: PS5_LB_L1
+  string: LB_L1
+- label: PS5_RB_R1
+  string: RB_R1
+- label: PS5_LT_L2
+  string: LT_L2
+- label: PS5_RT_R2
+  string: RT_R2
+- label: PS5_VIEW_SELECT
+  string: VIEW_SELECT
+- label: PS5_MENU_START
+  string: MENU_START
+- label: PS5_CTRL_L3
+  string: L3
+- label: PS5_CTRL_R3
+  string: R3
+- label: PS5_LEFT_STICK_MOVE
+  string: LEFT_STICK_MOVE
+- label: PS5_RIGHT_STICK_MOVE
+  string: RIGHT_STICK_MOVE
