@@ -62,9 +62,9 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.1-nuld-ui
+          tag_name: v1.2.2-arabic-credit
           target_commitish: ${{ github.sha }}
-          name: OPL 1.2.1 - Arabic NULD UI Edition
+          name: OPL 1.2.2 - Arabic Credit Fix
           body: |
             النسخة العربية من OPL بواجهة NULD UI المحدثة.
 
@@ -73,6 +73,7 @@ jobs:
             - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
             - لا حاجة إلى ملفات لغة أو خطوط خارجية.
             - تحسين شريط الألعاب وعرض الأغلفة العمودية في الواجهة.
+            - إصلاح ترتيب سطر اعتماد التعريب العربي واسم المطور في شاشة البداية.
             - محرك OPL ومصادر USB/HDD/SMB وآلية تشغيل الألعاب دون تغيير.
 
             المعرب: المطور العراقي TEa.G3
