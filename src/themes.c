@@ -908,44 +908,70 @@ extern int size_roboto_bold_raw;
 extern void *roboto_semi_bold_raw;
 extern int size_roboto_semi_bold_raw;
 
+static int gPS5FontLocale = -1;
+extern unsigned char font_Arabic_raw[];
+extern unsigned int size_font_Arabic_raw;
+
+static void ps5ReleaseFont(int *fontId)
+{
+    if (*fontId > FNT_DEFAULT)
+        fntRelease(*fontId);
+    *fontId = -1;
+}
+
+/* Synchronize NULD font faces with the selected language. */
+static void ps5ApplyLocaleFonts(void)
+{
+    int localeId = lngGetGuiValue();
+    int isArabic = localeId > 0 && strcmp(lngGetValue(), "Arabic") == 0;
+
+    if (localeId == gPS5FontLocale && gPS5RegFont >= 0)
+        return;
+
+    ps5ReleaseFont(&gPS5HeaderFont);
+    ps5ReleaseFont(&gPS5TitleFont);
+    ps5ReleaseFont(&gPS5SmallFont);
+    ps5ReleaseFont(&gPS5SemiBoldFont);
+
+    gPS5RegFont = 0;
+    if (isArabic) {
+        if (fntLoadDefaultMem(font_Arabic_raw, (int)size_font_Arabic_raw) != 0)
+            LOG("THEMES Failed to restore embedded Arabic default font\n");
+        gPS5HeaderFont = fntLoadFileMem(font_Arabic_raw, (int)size_font_Arabic_raw, 20);
+        gPS5TitleFont = fntLoadFileMem(font_Arabic_raw, (int)size_font_Arabic_raw, 34);
+        gPS5SmallFont = fntLoadFileMem(font_Arabic_raw, (int)size_font_Arabic_raw, 13);
+        gPS5SemiBoldFont = fntLoadFileMem(font_Arabic_raw, (int)size_font_Arabic_raw, 16);
+        LOG("THEMES Loaded Arabic-capable NULD font faces (20/34/13/16)\n");
+    } else if (localeId == 0) {
+        if (fntLoadDefaultMem(&roboto_regular_raw, size_roboto_regular_raw) != 0)
+            LOG("THEMES Failed to restore Roboto default font\n");
+        gPS5HeaderFont = fntLoadFileMem(&roboto_bold_raw, size_roboto_bold_raw, 20);
+        gPS5TitleFont = fntLoadFileMem(&roboto_bold_raw, size_roboto_bold_raw, 34);
+        gPS5SmallFont = fntLoadFileMem(&roboto_regular_raw, size_roboto_regular_raw, 13);
+        gPS5SemiBoldFont = fntLoadFileMem(&roboto_semi_bold_raw, size_roboto_semi_bold_raw, 16);
+        LOG("THEMES Loaded Roboto NULD font faces (20/34/13/16)\n");
+    } else {
+        gPS5HeaderFont = 0;
+        gPS5TitleFont = 0;
+        gPS5SmallFont = 0;
+        gPS5SemiBoldFont = 0;
+    }
+
+    if (gPS5HeaderFont < 0) gPS5HeaderFont = 0;
+    if (gPS5TitleFont < 0) gPS5TitleFont = 0;
+    if (gPS5SmallFont < 0) gPS5SmallFont = 0;
+    if (gPS5SemiBoldFont < 0) gPS5SemiBoldFont = 0;
+    gPS5BoldFont = gPS5HeaderFont;
+    if (gTheme) gTheme->fonts[0] = 0;
+    gPS5FontLocale = localeId;
+}
+
 static void initPS5MaskTextures(void)
 {
     if (gPS5MasksInitialized) return;
-
-    // 1. Override slot 0 default font with embedded roboto_regular.ttf
-    if (fntLoadDefaultMem(&roboto_regular_raw, size_roboto_regular_raw) == 0) {
-        LOG("THEMES Overrode default slot 0 font with embedded roboto_regular\n");
-    } else {
-        LOG("THEMES Failed to override slot 0 with embedded roboto_regular!\n");
-    }
-
-    // Set default system theme font slot to 0
-    if (gTheme) {
-        gTheme->fonts[0] = 0;
-    }
-
-    // Set gPS5RegFont to use default slot 0 (Roboto Regular)
+    /* Do not overwrite slot zero: it already contains the selected language font. */
+    if (gTheme) gTheme->fonts[0] = 0;
     gPS5RegFont = 0;
-
-    // 2. Load embedded roboto_bold.ttf into Header and Title fonts
-    gPS5HeaderFont = fntLoadFileMem(&roboto_bold_raw, size_roboto_bold_raw, 20);
-    gPS5TitleFont = fntLoadFileMem(&roboto_bold_raw, size_roboto_bold_raw, 34);
-    gPS5SmallFont = fntLoadFileMem(&roboto_regular_raw, size_roboto_regular_raw, 13);
-    gPS5SemiBoldFont = fntLoadFileMem(&roboto_semi_bold_raw, size_roboto_semi_bold_raw, 16);
-    gPS5BoldFont = gPS5HeaderFont; // Compatibility fallback
-    if (gPS5HeaderFont != -1 && gPS5TitleFont != -1) {
-        LOG("THEMES Loaded PS5 bold header (20) and title (34) fonts from embedded roboto_bold\n");
-    } else {
-        LOG("THEMES Failed to load embedded roboto_bold!\n");
-        if (gPS5HeaderFont == -1) gPS5HeaderFont = 0;
-        if (gPS5TitleFont == -1) gPS5TitleFont = 0;
-        gPS5BoldFont = 0;
-    }
-    if (gPS5SemiBoldFont == -1)
-        gPS5SemiBoldFont = gPS5RegFont;
-    if (gPS5SmallFont == -1) {
-        gPS5SmallFont = 0;
-    }
 
     int width = 128;
     int height = 128;
@@ -2877,8 +2903,9 @@ void ps5MoveAlphabetGame(int direction)
 
 static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, struct theme_element *elem)
 {
-    // Initialize Fonts and Mask Textures if not loaded
+    // Initialize masks and preserve the font for the active locale.
     initPS5MaskTextures();
+    ps5ApplyLocaleFonts();
     gPS5TextureFrame++;
     gPS5TextureLoadsThisFrame = 0;
     ps5CompleteAsyncTextureLoad();
