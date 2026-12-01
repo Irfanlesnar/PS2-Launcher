@@ -62,16 +62,18 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0-arabic-embedded
+          tag_name: v1.2.1-nuld-ui
           target_commitish: ${{ github.sha }}
-          name: OPL 1.2.0 - Arabic Embedded Edition
+          name: OPL 1.2.1 - Arabic NULD UI Edition
           body: |
-            النسخة العربية النهائية من PS2 Launcher.
+            النسخة العربية من OPL بواجهة NULD UI المحدثة.
 
             - الترجمة العربية مضمّنة داخل PS2L.ELF.
             - الخط العربي مضمّن داخل PS2L.ELF.
             - اختيار العربية تلقائياً عند عدم وجود لغة محفوظة.
             - لا حاجة إلى ملفات لغة أو خطوط خارجية.
+            - تحسين شريط الألعاب وعرض الأغلفة العمودية في الواجهة.
+            - محرك OPL ومصادر USB/HDD/SMB وآلية تشغيل الألعاب دون تغيير.
 
             المعرب: المطور العراقي TEa.G3
           files: |

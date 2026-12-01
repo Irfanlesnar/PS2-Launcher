@@ -1355,6 +1355,60 @@ static void rmDrawRoundedSquareThumbnailWide(GSTEXTURE *texture, int x, int y, i
     rmDrawRawQuad(&gPS5InvMaskTex, X2, Y2, X3, Y3, tw - tr, th - tr, tw, th, maskColor);
 }
 
+/* NULD-style portrait cover rendering: keep the complete cover visible instead of center-cropping it to a square. */
+static void rmDrawRoundedCoverThumbnailWide(GSTEXTURE *texture, int x, int y, int w, int h, int r)
+{
+    int X0, X1, X2, X3;
+    int Y0, Y1, Y2, Y3;
+    int tw, th, tr;
+    u64 maskColor = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x80);
+
+    if (!texture || !texture->Mem || texture->Width <= 0 || texture->Height <= 0 || w <= 0 || h <= 0)
+        return;
+
+    if (r > w / 2)
+        r = w / 2;
+    if (r > h / 2)
+        r = h / 2;
+
+    X0 = rmScaleX(rmWideScale(x));
+    X1 = rmScaleX(rmWideScale(x + r));
+    X2 = rmScaleX(rmWideScale(x + w - r));
+    X3 = rmScaleX(rmWideScale(x + w));
+    Y0 = rmScaleY(y);
+    Y1 = rmScaleY(y + r);
+    Y2 = rmScaleY(y + h - r);
+    Y3 = rmScaleY(y + h);
+
+    gsKit_TexManager_bind(gsGlobal, texture);
+    gsKit_prim_sprite_texture(gsGlobal, texture,
+                              X0 + fRenderXOff, Y0 + fRenderYOff,
+                              0.0f, 0.0f,
+                              X3 + fRenderXOff, Y3 + fRenderYOff,
+                              texture->Width, texture->Height, order, gDefaultCol);
+    order++;
+
+    tw = gPS5InvMaskTex.Width;
+    th = gPS5InvMaskTex.Height;
+    tr = tw / 4;
+
+    rmDrawRawQuad(&gPS5InvMaskTex, X0, Y0, X1, Y1, 0, 0, tr, tr, maskColor);
+    rmDrawRawQuad(&gPS5InvMaskTex, X2, Y0, X3, Y1, tw - tr, 0, tw, tr, maskColor);
+    rmDrawRawQuad(&gPS5InvMaskTex, X0, Y2, X1, Y3, 0, th - tr, tr, th, maskColor);
+    rmDrawRawQuad(&gPS5InvMaskTex, X2, Y2, X3, Y3, tw - tr, th - tr, tw, th, maskColor);
+}
+
+static int ps5CarouselCoverWidthForHeight(int height)
+{
+    int aspectWidth = rmGetAspectWidth();
+
+    if (aspectWidth <= 0)
+        return (height * 70 + 50) / 100;
+
+    /* Keep the cover at a 0.70 display aspect after widescreen X compensation. */
+    return (height * 70 * 4 + (aspectWidth * 50)) / (100 * aspectWidth);
+}
+
 static int ps5CarouselSquareWidthForHeight(int height)
 {
     int aspectWidth = rmGetAspectWidth();
@@ -2964,10 +3018,10 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                 logoAlpha = 0.0f;
             }
 
-            if (gPS5ShowCoverImages) {
+            if (gPS5ShowGamesLogo) {
                 net_req_t *selCache = findNetCacheEntryForGame(selTitle, selectedStartup, selectedPrefix);
 
-                if (!gPS5ShowCoverImages || !selectedVisibleInAlpha) {
+                if (!selectedVisibleInAlpha) {
                     logoAlpha = 0.0f;
                 } else if (selCache && selCache->logoPath[0] != '\0') {
                     selCache->lastLogoFrame = gPS5TextureFrame;
@@ -3087,19 +3141,17 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                             t = 1.0f;
                         t = t * t * (3.0f - 2.0f * t);
 
-                        int maxCardWidth = ps5CarouselSquareWidthForHeight(130);
-                        float itemStep = (float)(maxCardWidth - 12);
-                        float cx = 120.0f + distSigned * itemStep;
+                        float itemStep = (float)screenWidth * 0.20f;
+                        float cx = (float)(screenWidth * 0.5f) + distSigned * itemStep;
                         submenu_list_t *curr_item = count_curr;
                         net_req_t *cacheEntry = NULL;
                         if (cx > -220.0f && cx < (float)(screenWidth + 220))
                             cacheEntry = preparePS5CarouselCardMedia(menu, curr_item, gameTitleText, isUnplugged, allowDeviceProbe);
                         if (cx > -90.0f && cx < (float)(screenWidth + 90)) {
-                            int height = (int)(80.0f + t * 50.0f);
-                    int width = ps5CarouselSquareWidthForHeight(height);
-                    int hw = width / 2;
-                    int x1 = (int)cx - hw;
-                    int y1 = 96; // Anchor at the top edge for downward scaling!
+                            int height = (int)(158.0f + t * 62.0f);
+                    int width = ps5CarouselCoverWidthForHeight(height);
+                    int x1 = (int)cx - (width / 2);
+                    int y1 = (screenHeight - height) / 2;
 
                     // Dynamic Alpha based on distance from focus
                     int cardAlpha = (int)(0x22 + t * (0x74 - 0x22));
@@ -3113,9 +3165,9 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                     if (cacheEntry && cacheEntry->state == 2 && cacheEntry->coverPath[0] != '\0')
                         hasCover = (cacheEntry->hasTex == 1);
 
-                    if (gPS5ShowGamesLogo && hasCover && cacheEntry) {
-                        rmDrawRoundedRectWide(x1, y1, width, height, 12, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x80));
-                        rmDrawRoundedSquareThumbnailWide(&cacheEntry->coverTex, x1, y1, width, height, 12);
+                    if (gPS5ShowCoverImages && hasCover && cacheEntry) {
+                        rmDrawRoundedRectWide(x1 - 3, y1 - 3, width + 6, height + 6, 14, GS_SETREG_RGBA(0x00, 0x00, 0x00, (int)(0x38 + t * 0x50)));
+                        rmDrawRoundedCoverThumbnailWide(&cacheEntry->coverTex, x1, y1, width, height, 12);
                     } else {
                         // 1. Draw beautifully colored rounded card
                         rmDrawRoundedRectWide(x1, y1, width, height, 12, GS_SETREG_RGBA(cR, cG, cB, cardAlpha));
@@ -3153,7 +3205,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                         initials[initCount] = '\0';
 
                         // 3. Draw the game's initials elegantly in the center of the card
-                        float fontScale = ((float)height / 130.0f) * 0.70f;
+                        float fontScale = ((float)height / 220.0f) * 0.70f;
                         fntRenderString(gPS5BoldFont, cx, y1 + height / 2, ALIGN_CENTER | ALIGN_VCENTER, fontScale, fontScale, initials, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, cardAlpha * 2 / 3));
                     }
                         }
@@ -3195,7 +3247,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 
             if (selectedVisibleItem) {
                 const char *fullTitle = submenuItemGetText(&selectedVisibleItem->item);
-                fntRenderString(gPS5TitleFont, 50, 316, ALIGN_LEFT, 0, 0, fullTitle, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+                fntRenderString(gPS5TitleFont, 50, 76, ALIGN_LEFT, 0, 0, fullTitle, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
 
                 // Developer name (using Game ID lookup)
                 int sourceId;
@@ -3204,7 +3256,9 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                 if (support && support->itemGetStartup && !isUnplugged) {
                     startup = support->itemGetStartup(support, sourceId);
                 }
-                fntRenderString(gPS5RegFont, 50, 354, ALIGN_LEFT, 0, 0, getGameDeveloper(startup, fullTitle), GS_SETREG_RGBA(0x58, 0x58, 0x58, 0x56));
+                fntRenderString(gPS5RegFont, 50, 101, ALIGN_LEFT, 0, 0,
+                                (startup && startup[0] != '\0') ? startup : getGameDeveloper(startup, fullTitle),
+                                GS_SETREG_RGBA(0xA8, 0xA8, 0xA8, 0x70));
             } else {
                 fntRenderString(gPS5BoldFont, 320, 245, ALIGN_CENTER, 0, 0, "NO GAMES FOUND", GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x2C));
             }
