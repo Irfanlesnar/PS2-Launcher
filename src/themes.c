@@ -2802,29 +2802,122 @@ void ps5RetryMissingCoverCache(void)
 
 int gPS5AlphaIdx = 0; // Global alphabet index (starts at '#')
 
+static int ps5UsesArabicAlphabet(void)
+{
+    return lngGetGuiValue() > 0 && strcmp(lngGetValue(), "Arabic") == 0;
+}
+
+static const unsigned int gPS5ArabicAlphabet[] = {
+    0x0627, 0x0628, 0x062A, 0x062B, 0x062C, 0x062D, 0x062E,
+    0x062F, 0x0630, 0x0631, 0x0632, 0x0633, 0x0634, 0x0635,
+    0x0636, 0x0637, 0x0638, 0x0639, 0x063A, 0x0641, 0x0642,
+    0x0643, 0x0644, 0x0645, 0x0646, 0x0647, 0x0648, 0x064A
+};
+
+static const char *gPS5ArabicAlphabetLabels[] = {
+    "#", "ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز",
+    "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل",
+    "م", "ن", "ه", "و", "ي"
+};
+
+static const char *gPS5LatinAlphabetLabels[] = {
+    "#", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L",
+    "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"
+};
+
+static int ps5AlphabetMaxIndex(void)
+{
+    return ps5UsesArabicAlphabet()
+        ? (int)(sizeof(gPS5ArabicAlphabet) / sizeof(gPS5ArabicAlphabet[0]))
+        : (int)(sizeof(gPS5LatinAlphabetLabels) / sizeof(gPS5LatinAlphabetLabels[0])) - 1;
+}
+
+static const char *ps5AlphabetLabel(int index)
+{
+    if (index < 0 || index > ps5AlphabetMaxIndex())
+        return "#";
+    return ps5UsesArabicAlphabet() ? gPS5ArabicAlphabetLabels[index] : gPS5LatinAlphabetLabels[index];
+}
+
+static unsigned int ps5FirstUtf8Codepoint(const unsigned char *s)
+{
+    unsigned char a, b, c, d;
+
+    if (!s || !s[0])
+        return 0;
+    a = s[0];
+    if (a < 0x80)
+        return a;
+    if ((a & 0xE0) == 0xC0 && s[1] && (s[1] & 0xC0) == 0x80)
+        return ((unsigned int)(a & 0x1F) << 6) | (s[1] & 0x3F);
+    if ((a & 0xF0) == 0xE0 && s[1] && s[2] &&
+        (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80)
+        return ((unsigned int)(a & 0x0F) << 12) | ((unsigned int)(s[1] & 0x3F) << 6) | (s[2] & 0x3F);
+    if ((a & 0xF8) == 0xF0 && s[1] && s[2] && s[3] &&
+        (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80 && (s[3] & 0xC0) == 0x80) {
+        d = s[3];
+        c = s[2];
+        b = s[1];
+        return ((unsigned int)(a & 0x07) << 18) | ((unsigned int)(b & 0x3F) << 12) |
+               ((unsigned int)(c & 0x3F) << 6) | (d & 0x3F);
+    }
+    return 0;
+}
+
+static unsigned int ps5NormalizeArabicInitial(unsigned int cp)
+{
+    switch (cp) {
+        case 0x0622: case 0x0623: case 0x0625: case 0x0627: case 0x0621:
+            return 0x0627; /* Alef and Hamza group */
+        case 0x0624: return 0x0648;
+        case 0x0626: return 0x064A;
+        case 0x0629: return 0x0647;
+        case 0x0649: return 0x064A;
+        case 0x067E: return 0x0628; /* Peh */
+        case 0x0686: return 0x062C; /* Tcheh */
+        case 0x0698: return 0x0632; /* Jeh */
+        case 0x06A9: case 0x06AF: return 0x0643; /* Keheh/Gaf */
+        case 0x06CC: return 0x064A; /* Farsi Yeh */
+        default: return cp;
+    }
+}
+
 static int ps5TitleMatchesAlpha(const char *title, int alphaIdx)
 {
-    char firstChar;
-
     if (alphaIdx <= 0)
         return 1;
     if (title == NULL || title[0] == '\0')
         return 0;
 
-    firstChar = title[0];
-    if (firstChar >= 'a' && firstChar <= 'z')
-        firstChar -= 32;
-
-    return firstChar >= 'A' && firstChar <= 'Z' && (firstChar - 'A' + 1) == alphaIdx;
+    if (ps5UsesArabicAlphabet()) {
+        unsigned int first = ps5NormalizeArabicInitial(ps5FirstUtf8Codepoint((const unsigned char *)title));
+        int i;
+        for (i = 0; i < (int)(sizeof(gPS5ArabicAlphabet) / sizeof(gPS5ArabicAlphabet[0])); ++i) {
+            if (gPS5ArabicAlphabet[i] == first)
+                return (i + 1) == alphaIdx;
+        }
+        return 0;
+    } else {
+        char firstChar = title[0];
+        if (firstChar >= 'a' && firstChar <= 'z')
+            firstChar -= 32;
+        return firstChar >= 'A' && firstChar <= 'Z' && (firstChar - 'A' + 1) == alphaIdx;
+    }
 }
 
 void ps5JumpToAlphabetGame(int targetIdx)
 {
     extern menu_list_t *menuGetSelectedItem(void);
     menu_list_t *selectedItem = menuGetSelectedItem();
+    int maxIdx = ps5AlphabetMaxIndex();
+
+    if (targetIdx < 0)
+        targetIdx = 0;
+    if (targetIdx > maxIdx)
+        targetIdx = maxIdx;
     if (!selectedItem || !selectedItem->item || !selectedItem->item->submenu)
         return;
-        
+
     submenu_list_t *curr = selectedItem->item->submenu;
     submenu_list_t *match = NULL;
 
@@ -2849,6 +2942,10 @@ void ps5MoveAlphabetGame(int direction)
     extern int gPS5SortMode;
     menu_list_t *selectedItem = menuGetSelectedItem();
     int idx;
+    int maxIdx = ps5AlphabetMaxIndex();
+
+    if (gPS5AlphaIdx > maxIdx)
+        gPS5AlphaIdx = maxIdx;
 
     if (!selectedItem || !selectedItem->item || !selectedItem->item->submenu)
         return;
@@ -2857,15 +2954,15 @@ void ps5MoveAlphabetGame(int direction)
         idx = gPS5AlphaIdx + (direction > 0 ? 1 : -1);
         if (idx < 0)
             idx = 0;
-        else if (idx > 26)
-            idx = 26;
+        else if (idx > maxIdx)
+            idx = maxIdx;
         gPS5AlphaIdx = idx;
         ps5JumpToAlphabetGame(idx);
         return;
     }
 
     if (direction > 0) {
-        for (idx = gPS5AlphaIdx + 1; idx <= 26; idx++) {
+        for (idx = gPS5AlphaIdx + 1; idx <= maxIdx; idx++) {
             submenu_list_t *curr = selectedItem->item->submenu;
             while (curr) {
                 if (themeGameItemIsAvailable(selectedItem->item->userdata, curr->item.id) && ps5TitleMatchesAlpha(submenuItemGetText(&curr->item), idx)) {
@@ -2899,7 +2996,6 @@ void ps5MoveAlphabetGame(int direction)
         ps5JumpToAlphabetGame(0);
     }
 }
-
 
 static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, struct theme_element *elem)
 {
@@ -3312,9 +3408,9 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
 
         // 5. Draw Vertical Alphabet Carousel at the right end of the screen
         if (item) {
-            static const char *gPS5AlphaChars = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ";
             extern int gPS5AlphaIdx;
             static float gPS5AlphaAnimPos = 0.0f;
+            int alphaMaxIndex = ps5AlphabetMaxIndex();
             
             // Track if user has pressed any navigation keys to set the gPS5UserHasNavigated flag
             if (!gPS5UserHasNavigated) {
@@ -3330,7 +3426,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
             
             int alphabetX = 612;
             int i;
-            for (i = 0; i < 27; i++) {
+            for (i = 0; i <= alphaMaxIndex; i++) {
                 float diff = (float)i - gPS5AlphaAnimPos;
                 float absDiff = fabsf(diff);
                 
@@ -3340,7 +3436,7 @@ static void drawPS5Launcher(struct menu_list *menu, struct submenu_list *item, s
                     if (alphaVal < 0) alphaVal = 0;
                     if (alphaVal > 128) alphaVal = 128;
                     
-                    char letterStr[2] = { gPS5AlphaChars[i], '\0' };
+                    const char *letterStr = ps5AlphabetLabel(i);
                     
                     if (i == gPS5AlphaIdx) {
                         // Active letter: white, larger scale, bold
