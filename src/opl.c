@@ -3171,12 +3171,9 @@ static void init(void)
 
 static void deferredInit(void)
 {
-
-    // inform GUI main init part is over
-    struct gui_update_t *id = guiOpCreate(GUI_INIT_DONE);
-    guiDeferUpdate(id);
-
+    struct gui_update_t *id;
     int device = gDefaultDevice;
+
     if (!list_support[device].support) {
         int i;
         for (i = 0; i < MODE_COUNT; i++) {
@@ -3187,11 +3184,15 @@ static void deferredInit(void)
         }
     }
 
+    /* Select the game list before signaling that the splash screen may end. */
     if (list_support[device].support && (list_support[device].menuItem.current || gPS5Mode)) {
         id = guiOpCreate(GUI_OP_SELECT_MENU);
         id->menu.menu = &list_support[device].menuItem;
         guiDeferUpdate(id);
     }
+
+    id = guiOpCreate(GUI_INIT_DONE);
+    guiDeferUpdate(id);
 }
 
 static void deferredAudioInit(void)
